@@ -31,23 +31,23 @@ const form = reactive({
   enabled: true,
 })
 
-const dialogTitle = computed(() => (isEdit.value ? '编辑用户' : '新增用户'))
+const dialogTitle = computed(() => (isEdit.value ? 'ユーザー情報変更' : '新規登録'))
 
 // 表单校验规则
 const rules = computed(() => ({
   userid: [
-    { required: true, message: '请输入用户ID', trigger: 'blur' },
-    { pattern: /^[a-zA-Z0-9_]+$/, message: '用户ID只能包含字母、数字和下划线', trigger: 'blur' },
+    { required: true, message: 'ユーザーID入力', trigger: 'blur' },
+    { pattern: /^[a-zA-Z0-9_]+$/, message: 'ユーザーIDはアルファベット、数値およびアンダーバーを入力してくだい。', trigger: 'blur' },
   ],
   user_name: [
-    { required: true, message: '请输入用户名', trigger: 'blur' },
-    { min: 2, max: 50, message: '用户名长度为 2~50 个字符', trigger: 'blur' },
+    { required: true, message: 'ユーザー名入力', trigger: 'blur' },
+    { min: 2, max: 50, message: 'ユーザー名は2~50桁の文字数にしてくだい。', trigger: 'blur' },
   ],
   password: isEdit.value
     ? []
     : [
-        { required: true, message: '请输入密码', trigger: 'blur' },
-        { min: 6, max: 32, message: '密码长度为 6~32 个字符', trigger: 'blur' },
+        { required: true, message: 'パスワード入力', trigger: 'blur' },
+        { min: 6, max: 32, message: 'ユーザー名は6~32桁の文字数にしてくだい。', trigger: 'blur' },
       ],
 }))
 
@@ -63,19 +63,19 @@ async function fetchList() {
       tableData.value = body.list || []
       total.value = body.total || 0
     } else {
-      ElMessage.error(res?.message || '查询失败')
+      ElMessage.error(res?.message || '検索失敗')
     }
   } catch (err) {
     const status = err?.response?.status
-    const msg = err?.response?.data?.message || err?.message || '请求失败'
+    const msg = err?.response?.data?.message || err?.message || 'リクエスト失败'
 
     if (status === 403) {
       // 403 权限不足：给出明确提示并提供返回入口
       ElMessageBox.alert(
         msg,
-        '权限不足',
+        'ログインできません',
         {
-          confirmButtonText: '返回主菜单',
+          confirmButtonText: 'ホーム画面へ',
           type: 'warning',
           callback: () => router.push('/home'),
         },
@@ -83,7 +83,7 @@ async function fetchList() {
     } else {
       ElMessage.error(msg)
     }
-    console.error('获取用户列表失败:', err)
+    console.error('ユーザー一覧取得不可:', err)
   } finally {
     loading.value = false
   }
@@ -142,13 +142,13 @@ async function handleEdit(row) {
       form.enabled = data.enabled !== undefined ? data.enabled : true
       form.password = ''
     } else {
-      ElMessage.error(res?.message || '获取用户信息失败')
+      ElMessage.error(res?.message || 'ユーザー情報取得不可')
       return
     }
   } catch (err) {
-    const msg = err?.response?.data?.message || err?.message || '请求失败'
+    const msg = err?.response?.data?.message || err?.message || 'リクエストエラー'
     ElMessage.error(msg)
-    console.error('获取用户详情失败:', err)
+    console.error('ユーザー情報取得不可:', err)
     return
   }
   dialogVisible.value = true
@@ -182,16 +182,16 @@ async function handleSubmit() {
       }
 
       if (res && res.success) {
-        ElMessage.success(isEdit.value ? '更新成功' : '新增成功')
+        ElMessage.success(isEdit.value ? '更新成功' : '新規登録成功')
         dialogVisible.value = false
         fetchList()
       } else {
-        ElMessage.error(res?.message || '保存失败')
+        ElMessage.error(res?.message || 'データ保存エラー')
       }
     } catch (err) {
-      const msg = err?.response?.data?.message || err?.message || '请求失败'
+      const msg = err?.response?.data?.message || err?.message || 'リクエストエラー'
       ElMessage.error(msg)
-      console.error('保存请求失败:', err)
+      console.error('データ保存エラー:', err)
     } finally {
       submitLoading.value = false
     }
@@ -201,13 +201,13 @@ async function handleSubmit() {
 // ==================== 删除选中 ====================
 function handleDeleteSelected() {
   if (!selectedRows.value.length) {
-    ElMessage.warning('请先选择要删除的用户')
+    ElMessage.warning('削除対象ユーザーを選択してください。')
     return
   }
   const userIds = selectedRows.value.map((r) => r.userid || r.id)
   ElMessageBox.confirm(
-    `确定删除选中的 ${selectedRows.value.length} 条用户吗？（用户ID: ${userIds.join(', ')}）`,
-    '删除确认',
+    `選択中の ${selectedRows.value.length} 件ユーザーデータを削除しますか？（ユーザーID: ${userIds.join(', ')}）`,
+    '削除確認',
     { type: 'warning' },
   )
     .then(async () => {
@@ -217,13 +217,13 @@ function handleDeleteSelected() {
         try {
           const res = await deleteUser(uid)
           if (!res || !res.success) {
-            ElMessage.error(res?.message || `删除用户 ${uid} 失败`)
+            ElMessage.error(res?.message || `ユーザーID ${uid} 削除失敗`)
             failCount++
           }
         } catch (err) {
           const msg = err?.response?.data?.message || err?.message || '删除失败'
           ElMessage.error(msg)
-          console.error('删除请求失败:', err)
+          console.error('删除エラー:', err)
           failCount++
         }
       }
@@ -264,11 +264,11 @@ onMounted(() => {
       <!-- 头部操作栏 -->
       <template #header>
         <div class="header-bar">
-          <span class="header-title">用户信息一览</span>
+          <span class="header-title">ユーザー管理</span>
           <div class="header-actions">
-            <el-button @click="handleBackToHome">返回主菜单</el-button>
-            <el-button type="primary" @click="handleAdd">新增用户</el-button>
-            <el-button type="danger" plain @click="handleDeleteSelected">删除</el-button>
+            <el-button @click="handleBackToHome">ホーム画面へ</el-button>
+            <el-button type="primary" @click="handleAdd">新規登録</el-button>
+            <el-button type="danger" plain @click="handleDeleteSelected">削除</el-button>
           </div>
         </div>
       </template>
@@ -276,17 +276,17 @@ onMounted(() => {
       <!-- 搜索筛选区域 -->
       <div class="search-area">
         <el-form :model="searchForm" inline>
-          <el-form-item label="用户ID">
+          <el-form-item label="ユーザーID">
             <el-input
               v-model="searchForm.username"
-              placeholder="请输入用户ID"
+              placeholder="ユーザーIDを入力してください。"
               clearable
               @keyup.enter="handleSearch"
             />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" @click="handleSearch">搜索</el-button>
-            <el-button @click="handleReset">重置</el-button>
+            <el-button type="primary" @click="handleSearch">検索</el-button>
+            <el-button @click="handleReset">リセット</el-button>
           </el-form-item>
         </el-form>
       </div>
@@ -300,26 +300,26 @@ onMounted(() => {
         @selection-change="handleSelectionChange"
       >
         <el-table-column type="selection" width="55" />
-        <el-table-column label="用户ID" width="180">
+        <el-table-column label="启用" width="80" align="center">
+          <template #default="{ row }">
+            <el-tag :type="row.enabled ? 'success' : 'info'" size="small">
+              {{ row.enabled ? '有効' : '無効' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="ユーザーID" width="180">
           <template #default="{ row }">
             <a href="javascript:;" class="user-id-link" @click="() => handleIdClick(row)">
               {{ row.userid || row.username || row.id }}
             </a>
           </template>
         </el-table-column>
-        <el-table-column label="用户名" min-width="160">
+        <el-table-column label="ユーザー名" min-width="160">
           <template #default="{ row }">
             {{ row.userName || row.user_name }}
           </template>
         </el-table-column>
-        <el-table-column label="启用" width="80" align="center">
-          <template #default="{ row }">
-            <el-tag :type="row.enabled ? 'success' : 'info'" size="small">
-              {{ row.enabled ? '启用' : '禁用' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="创建时间" width="180">
+        <el-table-column label="作成日時" width="180">
           <template #default="{ row }">
             {{ row.create_time || row.createTime || '-' }}
           </template>
@@ -327,7 +327,7 @@ onMounted(() => {
         <el-table-column label="操作" width="100" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" link size="small" @click="() => handleEdit(row)">
-              编辑
+              変更
             </el-button>
           </template>
         </el-table-column>
@@ -362,51 +362,51 @@ onMounted(() => {
         size="default"
         status-icon
       >
-        <el-form-item label="用户ID" prop="userid">
+        <el-form-item label="ユーザーID" prop="userid">
           <el-input
             v-model="form.userid"
-            placeholder="请输入用户ID"
+            placeholder="ユーザーIDを入力してください。"
             :disabled="isEdit"
             maxlength="50"
           />
         </el-form-item>
-        <el-form-item label="用户名" prop="user_name">
+        <el-form-item label="ユーザー名" prop="user_name">
           <el-input
             v-model="form.user_name"
-            placeholder="请输入用户名"
+            placeholder="ユーザー名を入力してください。"
             maxlength="50"
           />
         </el-form-item>
         <el-form-item
           v-if="!isEdit"
-          label="密码"
+          label="パスワード"
           prop="password"
         >
           <el-input
             v-model="form.password"
             type="password"
-            placeholder="请输入密码"
+            placeholder="パスワードを入力してくだい。"
             show-password
             maxlength="32"
           />
         </el-form-item>
-        <el-form-item v-if="isEdit" label="新密码">
+        <el-form-item v-if="isEdit" label="新パスワード">
           <el-input
             v-model="form.password"
             type="password"
-            placeholder="留空则不修改密码"
+            placeholder="変更しない場合は空白のままにしてください。"
             show-password
             maxlength="32"
           />
         </el-form-item>
-        <el-form-item label="启用">
+        <el-form-item label="有効">
           <el-switch v-model="form.enabled" />
         </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" :loading="submitLoading" @click="handleSubmit">
-          确定
+          確定
         </el-button>
       </template>
     </el-dialog>

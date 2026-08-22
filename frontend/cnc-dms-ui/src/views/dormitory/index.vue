@@ -3,6 +3,7 @@ import { ref, reactive, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getDormitoryList, getDormitory, createDormitory, updateDormitory, deleteDormitory } from '@/api/dormitory'
+import { getManagerList } from '@/api/manager'
 import { useAuthStore } from '@/store/auth'
 
 const router = useRouter()
@@ -16,6 +17,7 @@ const pageNum = ref(1)
 const pageSize = ref(10)
 const loading = ref(false)
 const selectedRows = ref([])
+const managerMap = ref({})
 
 const dialogVisible = ref(false)
 const isEdit = ref(false)
@@ -48,6 +50,17 @@ async function fetchList() {
     } else ElMessage.error(res?.message || '検索に失敗しました')
   } catch (err) { ElMessage.error(err?.response?.data?.message || err?.message || 'リクエスト失敗') }
   finally { loading.value = false }
+}
+
+async function fetchManagerMap() {
+  try {
+    const res = await getManagerList({ status: 1 })
+    if (res && res.success) {
+      const map = {}
+      ;(res.body || []).forEach(m => { map[m.dormitoryId] = m.empName })
+      managerMap.value = map
+    }
+  } catch (err) { /* 責任者取得失敗時は無視 */ }
 }
 
 function handleSearch() { pageNum.value = 1; fetchList() }
@@ -141,7 +154,7 @@ function resetForm() {
   if (formRef.value) formRef.value.resetFields()
 }
 
-onMounted(() => fetchList())
+onMounted(() => { fetchList(); fetchManagerMap() })
 </script>
 
 <template>
@@ -180,6 +193,11 @@ onMounted(() => fetchList())
 
       <el-table :data="tableData" border v-loading="loading" @selection-change="handleSelectionChange" @row-dblclick="handleRowClick">
         <el-table-column type="selection" width="50" />
+        <el-table-column label="状態" width="80" align="center">
+          <template #default="{ row }">
+            <el-tag :type="row.status === 1 ? 'success' : 'info'" size="small">{{ row.status === 1 ? '運用中' : '停止中' }}</el-tag>
+          </template>
+        </el-table-column>
         <el-table-column label="寮名" min-width="160" prop="dormName" />
         <el-table-column label="地域" width="120" prop="region" />
         <el-table-column label="住所" min-width="200" prop="address" show-overflow-tooltip />
@@ -187,14 +205,12 @@ onMounted(() => fetchList())
           <template #default="{ row }">{{ conditionMap[row.dormCondition] || row.dormCondition || '-' }}</template>
         </el-table-column>
         <el-table-column label="総部屋数" width="80" prop="totalRooms" align="center" />
+        <el-table-column label="責任者" min-width="120" align="center">
+          <template #default="{ row }">{{ managerMap[row.id] || '－' }}</template>
+        </el-table-column>
         <el-table-column label="メモ1" min-width="120" prop="memo1" show-overflow-tooltip />
         <el-table-column label="メモ2" min-width="120" prop="memo2" show-overflow-tooltip />
         <el-table-column label="メモ3" min-width="120" prop="memo3" show-overflow-tooltip />
-        <el-table-column label="状態" width="80" align="center">
-          <template #default="{ row }">
-            <el-tag :type="row.status === 1 ? 'success' : 'info'" size="small">{{ row.status === 1 ? '運用中' : '停止中' }}</el-tag>
-          </template>
-        </el-table-column>
         <el-table-column label="操作" width="160" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" link size="small" @click="handleEdit(row)">編集</el-button>

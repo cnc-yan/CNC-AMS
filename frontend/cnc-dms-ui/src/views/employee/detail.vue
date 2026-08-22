@@ -214,7 +214,7 @@ onMounted(() => {
 
       <el-descriptions :column="2" border>
         <el-descriptions-item label="社員ID">{{ detail.id }}</el-descriptions-item>
-        <el-descriptions-item label="工番">{{ detail.empNo }}</el-descriptions-item>
+        <el-descriptions-item label="社員番号">{{ detail.empNo }}</el-descriptions-item>
         <el-descriptions-item label="社員名">{{ detail.empName }}</el-descriptions-item>
         <el-descriptions-item label="性別">
           {{ toGenderDisplay(detail.gender) }}

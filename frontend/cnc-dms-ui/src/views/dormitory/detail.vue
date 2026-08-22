@@ -3,6 +3,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getDormitory, updateDormitory, deleteDormitory } from '@/api/dormitory'
+import { getActiveManager } from '@/api/manager'
 import { useAuthStore } from '@/store/auth'
 
 const route = useRoute()
@@ -11,6 +12,7 @@ const authStore = useAuthStore()
 const dormId = Number(route.params.id)
 
 const loading = ref(false)
+const managerName = ref('')
 const detail = reactive({
   id: null, dormName: '', region: '', address: '', dormCondition: '',
   totalRooms: 0, status: 1, version: 0,
@@ -41,6 +43,15 @@ async function fetchDetail() {
     } else ElMessage.error(res?.message || '寮情報の取得に失敗しました')
   } catch (err) { ElMessage.error(err?.response?.data?.message || err?.message || 'リクエスト失敗') }
   finally { loading.value = false }
+}
+
+async function fetchManager() {
+  try {
+    const res = await getActiveManager(dormId)
+    if (res && res.success && res.body) {
+      managerName.value = res.body.empName || ''
+    }
+  } catch (err) { /* 責任者未設定時は無視 */ }
 }
 
 function goBack() { router.push('/master/dormitory') }
@@ -85,7 +96,7 @@ function handleDelete() {
 
 function resetForm() { if (formRef.value) formRef.value.resetFields() }
 
-onMounted(() => fetchDetail())
+onMounted(() => { fetchDetail(); fetchManager() })
 </script>
 
 <template>
@@ -116,6 +127,7 @@ onMounted(() => fetchDetail())
         <el-descriptions-item label="状態">
           <el-tag :type="detail.status === 1 ? 'success' : 'info'" size="small">{{ detail.status === 1 ? '運用中' : '停止中' }}</el-tag>
         </el-descriptions-item>
+        <el-descriptions-item label="責任者">{{ managerName || '－' }}</el-descriptions-item>
         <el-descriptions-item label="バージョン">{{ detail.version }}</el-descriptions-item>
         <el-descriptions-item label="作成者">{{ detail.createBy || '-' }}</el-descriptions-item>
         <el-descriptions-item label="作成日時">{{ detail.createTime || '-' }}</el-descriptions-item>

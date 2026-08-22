@@ -14,6 +14,9 @@ import RoomDetail from '@/views/room/detail.vue'
 import ResidentRecordList from '@/views/residentRecord/index.vue'
 import ResidentRecordDetail from '@/views/residentRecord/detail.vue'
 import CalendarView from '@/views/calendar/index.vue'
+import ManagerView from '@/views/manager/index.vue'
+import RentView from '@/views/rent/index.vue'
+import ExportView from '@/views/export/index.vue'
 import OperationLogList from '@/views/operationLog/index.vue'
 import ImportLogList from '@/views/importLog/index.vue'
 import ReportView from '@/views/report/index.vue'
@@ -123,6 +126,26 @@ const routes = [
     name: 'CalendarView',
     component: CalendarView,
     meta: { requiresAuth: true, title: '寮利用状況確認' },
+  },
+  {
+    path: '/resident/manager',
+    name: 'ManagerView',
+    component: ManagerView,
+    meta: { requiresAuth: true, title: '責任者設定' },
+  },
+  // ========== 寮費管理 ==========
+  {
+    path: '/resident/billing',
+    name: 'RentView',
+    component: RentView,
+    meta: { requiresAuth: true, title: '寮費一覧' },
+  },
+  // ========== CSV出力 ==========
+  {
+    path: '/export',
+    name: 'ExportView',
+    component: ExportView,
+    meta: { requiresAuth: true, title: 'CSV出力' },
   },
   // ========== 監査ログ ==========
   {

@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.cnc.dms.mapper.DormManagerMapper">
+
+    <sql id="baseColumns">
+        dm.id,
+        dm.dormitory_id,
+        dm.employee_id,
+        dm.start_date,
+        dm.end_date,
+        dm.status,
+        dm.version,
+        dm.create_by,
+        dm.create_time,
+        dm.update_by,
+        dm.update_time,
+        d.dorm_name AS dormName,
+        e.emp_name AS empName,
+        e.emp_no AS empNo
+    </sql>
+
+    <sql id="joinTables">
+        FROM tbl_dorm_manager dm
+        LEFT JOIN tbl_dormitory d ON dm.dormitory_id = d.id
+        LEFT JOIN tbl_employee e ON dm.employee_id = e.id
+    </sql>
+
+    <select id="findById" resultType="com.cnc.dms.entity.DormManager">
+        SELECT <include refid="baseColumns"/>
+        <include refid="joinTables"/>
+        WHERE dm.id = #{id}
+    </select>
+
+    <select id="findActiveByDormitoryId" resultType="com.cnc.dms.entity.DormManager">
+        SELECT <include refid="baseColumns"/>
+        <include refid="joinTables"/>
+        WHERE dm.dormitory_id = #{dormitoryId}
+          AND dm.status = 1
+          AND (dm.end_date IS NULL OR dm.end_date >= CURDATE())
+        ORDER BY dm.start_date DESC
+        LIMIT 1
+    </select>
+
+    <select id="findByEmployeeId" resultType="com.cnc.dms.entity.DormManager">
+        SELECT <include refid="baseColumns"/>
+        <include refid="joinTables"/>
+        WHERE dm.employee_id = #{employeeId}
+        ORDER BY dm.start_date DESC
+    </select>
+
+    <select id="findOverlapManagers" resultType="com.cnc.dms.entity.DormManager">
+        SELECT <include refid="baseColumns"/>
+        <include refid="joinTables"/>
+        WHERE dm.dormitory_id = #{dormitoryId}
+          AND dm.status = 1
+          AND #{startDate} &lt;= COALESCE(dm.end_date, '9999-12-31')
+          AND COALESCE(#{endDate}, '9999-12-31') &gt;= dm.start_date
+        <if test="excludeId != null">
+            AND dm.id != #{excludeId}
+        </if>
+        ORDER BY dm.start_date ASC
+    </select>
+
+    <select id="findAll" resultType="com.cnc.dms.entity.DormManager">
+        SELECT <include refid="baseColumns"/>
+        <include refid="joinTables"/>
+        <where>
+            <if test="dormitoryId != null">
+                AND dm.dormitory_id = #{dormitoryId}
+            </if>
+            <if test="status != null">
+                AND dm.status = #{status}
+            </if>
+        </where>
+        ORDER BY dm.dormitory_id ASC, dm.start_date DESC
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO tbl_dorm_manager (
+            dormitory_id, employee_id, start_date, end_date,
+            status, version, create_by, create_time
+        ) VALUES (
+            #{dormitoryId}, #{employeeId}, #{startDate}, #{endDate},
+            COALESCE(#{status}, 1), 0, #{createBy}, NOW()
+        )
+    </insert>
+
+    <update id="update">
+        UPDATE tbl_dorm_manager
+        <set>
+            <if test="employeeId != null">
+                employee_id = #{employeeId},
+            </if>
+            <if test="startDate != null">
+                start_date = #{startDate},
+            </if>
+            <if test="endDate != null">
+                end_date = #{endDate},
+            </if>
+            <if test="status != null">
+                status = #{status},
+            </if>
+            version = version + 1,
+            <if test="updateBy != null and updateBy != ''">
+                update_by = #{updateBy},
+            </if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id} AND version = #{version}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM tbl_dorm_manager WHERE id = #{id}
+    </delete>
+</mapper>

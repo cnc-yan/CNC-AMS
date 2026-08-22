@@ -14,27 +14,34 @@ http://localhost:8080
 
 ### 共通レスポンス形式
 
+```java
+// Result<T> クラス
+class Result<T> {
+    int code;       // HTTPステータスコード（200=成功, 400=失敗）
+    String message; // メッセージ
+    T data;         // レスポンスデータ
+}
+```
+
 #### 成功レスポンス
 ```json
 {
-  "success": true,
+  "code": 200,
   "message": "操作成功",
-  "error": null,
-  "body": { ... }
+  "data": { ... }
 }
 ```
 
 #### 失敗レスポンス
 ```json
 {
-  "success": false,
+  "code": 400,
   "message": "エラーメッセージ",
-  "error": "詳細エラー情報（省略可）",
-  "body": null
+  "data": null
 }
 ```
 
-#### ページングレスポンス（body内）
+#### ページングレスポンス（data内）
 ```json
 {
   "pageNum": 1,
@@ -48,8 +55,8 @@ http://localhost:8080
 ### HTTP ステータスコード
 | コード | 説明 |
 |--------|------|
-| 200 | 成功 |
-| 400 | バリデーションエラー / 業務例外 |
+| 200 | 成功（code=200） |
+| 400 | バリデーションエラー / 業務例外（code=400） |
 | 401 | 未認証（トークンなし/期限切れ） |
 | 403 | 認可エラー（権限不足） |
 | 404 | リソース未検出 |
@@ -81,21 +88,23 @@ POST /api/auth/login
   "password": "admin123"
 }
 ```
+> **補足**: `userid` の代わりに `username` も使用可能（`@JsonSetter("username")` でマッピング）
 
 | フィールド | 型 | 必須 | 説明 |
 |-----------|-----|------|------|
-| userid | String | ✅ | ログインID |
+| userid | String | ✅ | ログインID（`username` でも可） |
 | password | String | ✅ | パスワード |
 
 **Response (成功)**:
 ```json
 {
-  "success": true,
+  "code": 200,
   "message": "操作成功",
-  "body": {
+  "data": {
     "success": true,
-    "message": "登录成功",
-    "token": "eyJhbGciOiJIUzI1NiJ9..."
+    "token": "eyJhbGciOiJIUzI1NiJ9...",
+    "username": "admin",
+    "message": "ログイン成功"
   }
 }
 ```
@@ -103,10 +112,9 @@ POST /api/auth/login
 **Response (失敗)**:
 ```json
 {
-  "success": false,
-  "message": "用户不存在",
-  "error": null,
-  "body": null
+  "code": 400,
+  "message": "ユーザーが存在しません",
+  "data": null
 }
 ```
 
@@ -120,15 +128,17 @@ POST /api/auth/login
 GET /api/auth/me
 ```
 
-**認証**: 不要（トークンなしの場合は未認応としてレスポンス）
+**認証**: 不要（トークンなしの場合は未認証としてレスポンス）
 
 **Response (認証済み)**:
 ```json
 {
-  "success": true,
-  "message": "操作成功",
-  "body": {
-    "username": "admin"
+  "code": 200,
+  "message": "成功",
+  "data": {
+    "username": "admin",
+    "userName": "管理者",
+    "userid": "admin"
   }
 }
 ```
@@ -136,11 +146,9 @@ GET /api/auth/me
 **Response (未認証)**:
 ```json
 {
-  "success": false,
-  "message": "未登录或Token已过期",
-  "body": {
-    "username": null
-  }
+  "code": 400,
+  "message": "未ログインまたはトークン期限切れ",
+  "data": null
 }
 ```
 
@@ -158,7 +166,6 @@ GET /api/user?user_id={user_id}
 
 **認証**: 要 JWT
 
-
 | パラメータ | 型 | 必須 | 説明 |
 |-----------|-----|------|------|
 | user_id | String | ✅ | ユーザーID |
@@ -166,9 +173,9 @@ GET /api/user?user_id={user_id}
 **Response**:
 ```json
 {
-  "success": true,
-  "message": "查询成功",
-  "body": {
+  "code": 200,
+  "message": "成功",
+  "data": {
     "userid": "admin",
     "password": "admin123",
     "userName": "管理者",
@@ -185,10 +192,10 @@ GET /api/user?user_id={user_id}
 
 ### 2.2 ユーザー一覧検索
 
-条件を指定してユーザーをページング検索する。
+ユーザーIDを指定してユーザーをページング検索する。
 
 ```
-GET /api/user/list?userid=&userName=&enabled=&pageNum=1&pageSize=10
+GET /api/user/list?userid=&pageNum=1&pageSize=10
 ```
 
 **認証**: 要 JWT
@@ -196,32 +203,10 @@ GET /api/user/list?userid=&userName=&enabled=&pageNum=1&pageSize=10
 | パラメータ | 型 | 必須 | 説明 |
 |-----------|-----|------|------|
 | userid | String | - | ユーザーID（部分一致） |
-| userName | String | - | ユーザー名（部分一致） |
-| enabled | Boolean | - | 有効/無効 |
 | pageNum | Integer | - | ページ番号（デフォルト: 1） |
 | pageSize | Integer | - | 1ページの件数（デフォルト: 10） |
 
-**Response**:
-```json
-{
-  "success": true,
-  "message": "查询成功",
-  "body": {
-    "pageNum": 1,
-    "pageSize": 10,
-    "total": 2,
-    "totalPage": 1,
-    "list": [
-      {
-        "userid": "admin",
-        "userName": "管理者",
-        "enabled": true,
-        "createTime": "2026-01-01T00:00:00"
-      }
-    ]
-  }
-}
-```
+**Response**: `Result<PageResponse<User>>`
 
 ---
 
@@ -255,13 +240,6 @@ POST /api/user
 | createBy | String | - | 作成者 |
 
 **Response**: `Result<String>`
-```json
-{
-  "success": true,
-  "message": "用户创建成功",
-  "body": "成功"
-}
-```
 
 ---
 
@@ -296,28 +274,21 @@ PUT /api/user/update
 
 ---
 
-### 2.5 ユーザー削除（単一/一括）
+### 2.5 ユーザー削除（単一）
 
-ユーザーを削除する。複数指定で一括削除。
+ユーザーを削除する。
 
 ```
-DELETE /api/user?user_id=admin&user_id=test
+DELETE /api/user?user_id={user_id}
 ```
 
 **認証**: 要 JWT
 
 | パラメータ | 型 | 必須 | 説明 |
 |-----------|-----|------|------|
-| user_id | String[] | ✅ | 削除するユーザーID（1個以上） |
+| user_id | String | ✅ | 削除するユーザーID |
 
 **Response**: `Result<String>`
-```json
-{
-  "success": true,
-  "message": "已删除 2 个用户",
-  "body": "成功"
-}
-```
 
 ---
 
@@ -336,25 +307,6 @@ GET /api/departments/{id}
 | id | Long | ✅ | 部門ID |
 
 **Response**: `Result<Department>`
-```json
-{
-  "success": true,
-  "body": {
-    "id": 1,
-    "deptCode": "DEPT-001",
-    "deptName": "東京本社",
-    "region": "東京",
-    "parentId": null,
-    "sortOrder": 1,
-    "status": 1,
-    "version": 0,
-    "createBy": "system",
-    "createTime": "2026-01-01T00:00:00",
-    "updateBy": null,
-    "updateTime": "2026-01-01T00:00:00"
-  }
-}
-```
 
 ---
 
@@ -480,28 +432,6 @@ GET /api/employees/{id}
 | id | Long | ✅ | 社員ID |
 
 **Response**: `Result<Employee>`
-```json
-{
-  "success": true,
-  "body": {
-    "id": 1,
-    "empNo": "EMP-00001",
-    "empName": "山田太郎",
-    "gender": "MALE",
-    "nationality": "日本",
-    "deptId": 1,
-    "firstUseDate": null,
-    "phone": "090-1234-5678",
-    "email": "taro.yamada@example.com",
-    "hireDate": "2020-04-01",
-    "resignDate": null,
-    "empStatus": 1,
-    "version": 0,
-    "createBy": "system",
-    "createTime": "2026-01-01T00:00:00"
-  }
-}
-```
 
 ---
 
@@ -636,23 +566,6 @@ GET /api/dormitories/{id}
 | id | Long | ✅ | 寮ID |
 
 **Response**: `Result<Dormitory>`
-```json
-{
-  "success": true,
-  "body": {
-    "id": 1,
-    "dormName": "東京第一寮",
-    "region": "東京",
-    "address": "東京都港区...",
-    "dormCondition": "MALE",
-    "totalRooms": 50,
-    "status": 1,
-    "version": 0,
-    "createBy": "system",
-    "createTime": "2026-01-01T00:00:00"
-  }
-}
-```
 
 ---
 
@@ -692,6 +605,9 @@ POST /api/dormitories
   "address": "名古屋市中区...",
   "dormCondition": "ANY",
   "totalRooms": 30,
+  "memo1": null,
+  "memo2": null,
+  "memo3": null,
   "createBy": "admin"
 }
 ```
@@ -703,6 +619,9 @@ POST /api/dormitories
 | address | String | - | 住所 |
 | dormCondition | String | - | 入居条件: MALE / FEMALE / ANY |
 | totalRooms | Integer | - | 総部屋数 |
+| memo1 | String | - | メモ1 |
+| memo2 | String | - | メモ2 |
+| memo3 | String | - | メモ3 |
 | createBy | String | - | 作成者 |
 
 **Response**: `Result<String>`
@@ -726,6 +645,9 @@ PUT /api/dormitories/update
   "address": "東京都港区...",
   "dormCondition": "MALE",
   "totalRooms": 55,
+  "memo1": null,
+  "memo2": null,
+  "memo3": null,
   "status": 1,
   "version": 0,
   "updateBy": "admin"
@@ -740,6 +662,9 @@ PUT /api/dormitories/update
 | address | String | - | 住所 |
 | dormCondition | String | - | 入居条件 |
 | totalRooms | Integer | - | 総部屋数 |
+| memo1 | String | - | メモ1 |
+| memo2 | String | - | メモ2 |
+| memo3 | String | - | メモ3 |
 | status | Integer | - | 状態 |
 | version | Long | ✅ | 楽観ロック用バージョン |
 | updateBy | String | - | 更新者 |
@@ -779,29 +704,6 @@ GET /api/rooms/{id}
 | id | Long | ✅ | 部屋ID |
 
 **Response**: `Result<Room>`
-```json
-{
-  "success": true,
-  "body": {
-    "id": 1,
-    "dormitoryId": 1,
-    "roomNumber": "101",
-    "floor": 1,
-    "capacity": 2,
-    "currentOccupancy": 0,
-    "dailyRate": 1500.00,
-    "roomType": 0,
-    "acType": 1,
-    "memo1": "南向き",
-    "memo2": null,
-    "memo3": null,
-    "status": 1,
-    "version": 0,
-    "createBy": "system",
-    "createTime": "2026-01-01T00:00:00"
-  }
-}
-```
 
 ---
 
@@ -854,7 +756,6 @@ POST /api/rooms
 {
   "dormitoryId": 1,
   "roomNumber": "103",
-  "floor": 1,
   "capacity": 2,
   "dailyRate": 1500.00,
   "roomType": 0,
@@ -870,7 +771,6 @@ POST /api/rooms
 |-----------|-----|------|------|
 | dormitoryId | Long | ✅ | 所属寮ID |
 | roomNumber | String | ✅ | 部屋番号 |
-| floor | Integer | - | 階数 |
 | capacity | Integer | - | 定員（デフォルト: 1） |
 | dailyRate | BigDecimal | - | 一日単価 |
 | roomType | Integer | - | 室区分: 0=不明, 1=和室, 2=洋室 |
@@ -897,7 +797,6 @@ PUT /api/rooms/update
 {
   "id": 1,
   "roomNumber": "101",
-  "floor": 1,
   "capacity": 2,
   "dailyRate": 1600.00,
   "roomType": 0,
@@ -915,7 +814,6 @@ PUT /api/rooms/update
 |-----------|-----|------|------|
 | id | Long | ✅ | 部屋ID |
 | roomNumber | String | - | 部屋番号 |
-| floor | Integer | - | 階数 |
 | capacity | Integer | - | 定員 |
 | dailyRate | BigDecimal | - | 一日単価 |
 | roomType | Integer | - | 室区分: 0=不明, 1=和室, 2=洋室 |
@@ -962,28 +860,6 @@ GET /api/resident-records/{id}
 | id | Long | ✅ | 入居履歴ID |
 
 **Response**: `Result<ResidentRecord>`
-```json
-{
-  "success": true,
-  "body": {
-    "id": 1,
-    "employeeId": 1,
-    "roomId": 1,
-    "checkinDate": "2026-01-15",
-    "plannedCheckoutDate": null,
-    "checkoutDate": null,
-    "isActive": 1,
-    "notes": null,
-    "totalFee": null,
-    "dailyRate": 1500.00,
-    "dormName": "東京第一寮",
-    "roomNumber": "101",
-    "version": 0,
-    "createBy": "system",
-    "createTime": "2026-01-15T00:00:00"
-  }
-}
-```
 
 ---
 
@@ -1055,7 +931,32 @@ PUT /api/resident-records/checkout/{id}?checkoutDate=2026-06-30&updateBy=admin
 
 ---
 
-### 7.5 入居履歴削除
+### 7.5 部屋移動
+
+入居者を別の部屋に移動する。
+
+```
+POST /api/resident-records/transfer?currentRecordId=1&newRoomId=2&transferDate=2026-06-15&updateBy=admin
+```
+
+**認証**: 要 JWT
+
+| パラメータ | 型 | 必須 | 説明 |
+|-----------|-----|------|------|
+| currentRecordId | Long | ✅ | 現在の入居履歴ID |
+| newRoomId | Long | ✅ | 移動先部屋ID |
+| transferDate | String | - | 移動日（yyyy-MM-dd、省略時は当日） |
+| updateBy | String | - | 操作者ID |
+
+**Response**: `Result<ResidentRecord>`
+
+**業務ルール**:
+- 移動先の部屋が満室の場合はエラー
+- 移動元の入居履歴を退寮処理し、新しい入居履歴を作成する
+
+---
+
+### 7.6 入居履歴削除
 
 ```
 DELETE /api/resident-records/{id}
@@ -1071,64 +972,7 @@ DELETE /api/resident-records/{id}
 
 ---
 
-## 8. 変更履歴 API（参照専用）
-
-### 8.1 変更履歴検索（単一）
-
-```
-GET /api/change-history/{id}
-```
-
-**認証**: 要 JWT
-
-| パラメータ | 型 | 必須 | 説明 |
-|-----------|-----|------|------|
-| id | Long | ✅ | 履歴ID |
-
-**Response**: `Result<ChangeHistory>`
-```json
-{
-  "success": true,
-  "body": {
-    "id": 1,
-    "tableName": "tbl_employee",
-    "recordId": "1",
-    "operationType": "UPDATE",
-    "oldData": "{\"empName\":\"旧名前\"}",
-    "newData": "{\"empName\":\"新名前\"}",
-    "changedBy": "admin",
-    "changedTime": "2026-06-13T10:00:00",
-    "remarks": "社員名変更",
-    "createTime": "2026-06-13T10:00:00"
-  }
-}
-```
-
----
-
-### 8.2 変更履歴一覧検索
-
-```
-GET /api/change-history/list?tableName=tbl_employee&recordId=1
-```
-
-**認証**: 要 JWT
-
-| パラメータ | 型 | 必須 | 説明 |
-|-----------|-----|------|------|
-| tableName | String | ✅ | テーブル名 |
-| recordId | String | ✅ | レコードID |
-
-**Response**: `Result<List<ChangeHistory>>`
-
----
-
-## 9. 利用料金確認 API
-
-### 9.1 利用料金一覧取得
-
-入居履歴に基づき、社員ごとの利用料金を一覧取得する。
-退寮済みの場合は退寮日までの確定料金、入居中は本日までの計算料金を表示する。
+### 7.7 利用料金確認一覧
 
 ```
 GET /api/resident-records/usage-fees
@@ -1137,63 +981,311 @@ GET /api/resident-records/usage-fees
 **認証**: 要 JWT
 
 **Response**: `Result<List<ResidentRecord>>`
-```json
-{
-  "success": true,
-  "body": [
-    {
-      "id": 1,
-      "employeeId": 1,
-      "empName": "山田太郎",
-      "empNo": "EMP-00001",
-      "roomId": 1,
-      "roomNumber": "101",
-      "dormName": "東京第一寮",
-      "dailyRate": 1500.00,
-      "checkinDate": "2020-06-01",
-      "checkoutDate": null,
-      "isActive": 1,
-      "totalFee": 1095000.00
-    }
-  ]
-}
-```
 
 **算出ロジック**:
 - **退寮済み**: DB保存済みの `totalFee`（退寮時に自動計算: 日額 × 入居日数）
 - **入居中**: 日額 × 入居日数（入居日〜本日）を動的計算（DB未保存）
-    "version": 0,
-    "createBy": "system",
-    "createTime": "2026-06-01T00:00:00"
-  }
-}
-```
 
 ---
 
-### 9.2 部屋別日額設定（旧・寮費設定）
+## 8. 責任者管理 API
 
-部屋ごとの日額料金設定を管理する。
+### 8.1 責任者一覧取得
 
 ```
-GET /api/billings/list?roomId=&pageNum=1&pageSize=10
+GET /api/managers/list?dormitoryId=&status=
 ```
 
 **認証**: 要 JWT
 
 | パラメータ | 型 | 必須 | 説明 |
 |-----------|-----|------|------|
-| roomId | Long | - | 部屋ID |
-| pageNum | Integer | - | ページ番号（デフォルト: 1） |
-| pageSize | Integer | - | 1ページの件数（デフォルト: 10） |
+| dormitoryId | Long | - | 寮ID（絞り込み） |
+| status | Integer | - | 状態: 1=在任中, 0=退任 |
 
-**Response**: `Result<PageResponse<Billing>>`
+**Response**: `Result<List<ManagerResponse>>`
+```json
+{
+  "code": 200,
+  "message": "成功",
+  "data": [
+    {
+      "id": 1,
+      "dormitoryId": 1,
+      "dormName": "東京第一寮",
+      "employeeId": 1,
+      "empName": "山田太郎",
+      "empNo": "EMP-00001",
+      "startDate": "2026-04-01",
+      "endDate": null,
+      "status": 1,
+      "version": 0
+    }
+  ]
+}
+```
 
 ---
 
-## 10. 操作ログ API（参照専用）
+### 8.2 現任責任者取得
 
-### 13.1 操作ログ検索（単一）
+```
+GET /api/managers/active?dormitoryId=1
+```
+
+**認証**: 要 JWT
+
+| パラメータ | 型 | 必須 | 説明 |
+|-----------|-----|------|------|
+| dormitoryId | Long | ✅ | 寮ID |
+
+**Response**: `Result<ManagerResponse>`
+
+---
+
+### 8.3 責任者設定・変更・解除
+
+```
+PUT /api/managers
+```
+
+**認証**: 要 JWT
+
+**Request Body**:
+```json
+{
+  "id": null,
+  "dormitoryId": 1,
+  "employeeId": 1,
+  "startDate": "2026-06-01",
+  "endDate": null,
+  "action": "SET",
+  "version": null,
+  "updateBy": "admin"
+}
+```
+
+| フィールド | 型 | 必須 | 説明 |
+|-----------|-----|------|------|
+| id | Long | 変更/解除時 | 責任者ID |
+| dormitoryId | Long | 設定時 | 寮ID |
+| employeeId | Long | 設定/変更時 | 社員ID |
+| startDate | LocalDate | 設定時 | 開始日 |
+| endDate | LocalDate | 解除時 | 終了日 |
+| action | String | ✅ | SET=新規設定, CHANGE=変更, RELEASE=解除 |
+| version | Long | 変更/解除時 | 楽観ロックバージョン |
+| updateBy | String | - | 操作者ID |
+
+**Response**: `Result<ManagerResponse>`
+
+---
+
+## 9. カレンダー表示 API
+
+### 9.1 寮別入居カレンダー取得
+
+指定された寮・年月の日別入居状況を取得する。
+
+```
+GET /api/calendar/occupancy?dormitoryId=1&year=2026&month=6
+```
+
+**認証**: 要 JWT
+
+| パラメータ | 型 | 必須 | 説明 |
+|-----------|-----|------|------|
+| dormitoryId | Long | ✅ | 寮ID |
+| year | int | ✅ | 対象年 |
+| month | int | ✅ | 対象月 |
+
+**Response**: `Result<CalendarOccupancyResponse>`
+
+```json
+{
+  "code": 200,
+  "data": {
+    "year": 2026,
+    "month": 6,
+    "dormitoryId": 1,
+    "dormitoryName": "東京第一寮",
+    "rooms": [
+      {
+        "roomId": 1,
+        "roomNumber": "101",
+        "capacity": 2,
+        "dailyRate": 1500.00,
+        "roomStatus": 1,
+        "days": { "1": "VACANT", "2": "OCCUPIED", "3": "CHECKIN" },
+        "dailyOccupancy": { "1": 0, "2": 1, "3": 2 },
+        "dailyOccupants": {
+          "2": [{ "employeeId": 1, "empName": "山田太郎", "empNo": "EMP-00001", "active": true }]
+        }
+      }
+    ]
+  }
+}
+```
+
+**days の値**:
+| 値 | 説明 |
+|----|------|
+| `VACANT` | 空室 |
+| `OCCUPIED` | 入居中 |
+| `CHECKIN` | 入居日 |
+| `CHECKOUT` | 退去日 |
+
+---
+
+## 10. 空室管理 API
+
+### 10.1 空室一覧検索（ページング）
+
+```
+GET /api/vacancy/list?dormitoryId=&gender=&pageNum=1&pageSize=10
+```
+
+**認証**: 要 JWT
+
+| パラメータ | 型 | 必須 | 説明 |
+|-----------|-----|------|------|
+| dormitoryId | Long | - | 寮ID（絞り込み） |
+| gender | String | - | 性別条件: MALE / FEMALE / ANY |
+| pageNum | Integer | - | ページ番号（デフォルト: 1） |
+| pageSize | Integer | - | 1ページの件数（デフォルト: 10） |
+
+**Response**: `Result<PageResponse<VacancyResponse>>`
+
+---
+
+### 10.2 全空室一覧取得（ページングなし）
+
+```
+GET /api/vacancy/all?dormitoryId=&gender=
+```
+
+**認証**: 要 JWT
+
+| パラメータ | 型 | 必須 | 説明 |
+|-----------|-----|------|------|
+| dormitoryId | Long | - | 寮ID（絞り込み） |
+| gender | String | - | 性別条件: MALE / FEMALE / ANY |
+
+**Response**: `Result<List<VacancyResponse>>`
+
+---
+
+### 10.3 部屋入居可否判定
+
+```
+GET /api/vacancy/check?roomId=1
+```
+
+**認証**: 要 JWT
+
+| パラメータ | 型 | 必須 | 説明 |
+|-----------|-----|------|------|
+| roomId | Long | ✅ | 部屋ID |
+
+**Response**: `Result<Boolean>`（`true`=入居可, `false`=満室/使用不可）
+
+---
+
+## 11. 寮費計算 API
+
+### 11.1 寮費計算
+
+指定した年月の寮費を計算する。
+
+```
+POST /api/rents/calculate
+```
+
+**認証**: 要 JWT
+
+**Request Body**:
+```json
+{
+  "billingMonth": "2026-07",
+  "dormitoryId": 1,
+  "residentRecordId": null,
+  "updateBy": "admin"
+}
+```
+
+| フィールド | 型 | 必須 | 説明 |
+|-----------|-----|------|------|
+| billingMonth | String | ✅ | 対象年月（yyyy-MM） |
+| dormitoryId | Long | - | 寮ID（指定時は特定寮のみ計算） |
+| residentRecordId | Long | - | 入居履歴ID（指定時は特定入居者のみ計算） |
+| updateBy | String | - | 操作者ID |
+
+**Response**: `Result<RentCalculateResponse>`
+
+```json
+{
+  "code": 200,
+  "data": {
+    "billingMonth": "2026-07",
+    "totalCount": 10,
+    "successCount": 10,
+    "errorCount": 0,
+    "totalAmount": 465000.00,
+    "items": [
+      {
+        "billingId": 1,
+        "residentRecordId": 1,
+        "empName": "山田太郎",
+        "empNo": "EMP-00001",
+        "dormName": "東京第一寮",
+        "roomNumber": "101",
+        "daysCount": 31,
+        "dailyRate": 1500.00,
+        "amount": 46500.00,
+        "status": "計算完了",
+        "message": null
+      }
+    ]
+  }
+}
+```
+
+---
+
+### 11.2 寮費一覧取得
+
+```
+GET /api/rents/list?billingMonth=2026-07
+```
+
+**認証**: 要 JWT
+
+| パラメータ | 型 | 必須 | 説明 |
+|-----------|-----|------|------|
+| billingMonth | String | ✅ | 対象年月（yyyy-MM） |
+
+**Response**: `Result<RentCalculateResponse>`
+
+---
+
+### 11.3 請求データ削除
+
+```
+DELETE /api/rents/{id}
+```
+
+**認証**: 要 JWT
+
+| パラメータ | 型 | 必須 | 説明 |
+|-----------|-----|------|------|
+| id (Path) | Long | ✅ | 請求データID |
+
+**Response**: `Result<String>`
+
+---
+
+## 12. 操作ログ API
+
+### 12.1 操作ログ検索（単一）
 
 ```
 GET /api/operation-logs/{id}
@@ -1206,27 +1298,10 @@ GET /api/operation-logs/{id}
 | id | Long | ✅ | ログID |
 
 **Response**: `Result<OperationLog>`
-```json
-{
-  "success": true,
-  "body": {
-    "id": 1,
-    "operatorId": "admin",
-    "operationType": "LOGIN",
-    "targetType": null,
-    "targetId": null,
-    "description": "管理者ログイン",
-    "clientIp": "192.168.1.100",
-    "traceId": "TRACE-001",
-    "resultStatus": 1,
-    "createTime": "2026-06-13T10:00:00"
-  }
-}
-```
 
 ---
 
-### 13.2 操作ログ一覧検索
+### 12.2 操作ログ一覧検索
 
 ```
 GET /api/operation-logs/list?operatorId=&operationType=&targetType=&resultStatus=&pageNum=1&pageSize=10
@@ -1247,11 +1322,200 @@ GET /api/operation-logs/list?operatorId=&operationType=&targetType=&resultStatus
 
 ---
 
-## 11. 開発用 API（dev/qa 環境のみ）
+### 12.3 操作ログ登録
+
+```
+POST /api/operation-logs
+```
+
+**認証**: 要 JWT
+
+**Request Body**: `OperationLog` エンティティ
+
+**Response**: `Result<Void>`
+
+---
+
+## 13. Excel インポート / CSV エクスポート API
+
+### 13.1 Excel ファイルアップロード・インポート
+
+```
+POST /api/import/upload?importType=DORMITORY&createBy=admin
+```
+
+**認証**: 要 JWT
+
+**Content-Type**: `multipart/form-data`
+
+| パラメータ | 型 | 必須 | 説明 |
+|-----------|-----|------|------|
+| file | File | ✅ | アップロードするExcelファイル（.xlsx/.xls） |
+| importType | String | ✅ | インポート種別: DORMITORY / ROOM / EMPLOYEE / RESIDENT / BILLING |
+| createBy | String | - | 操作者ID（デフォルト: system） |
+
+**Response**: `Result<ImportResultResponse>`
+
+```json
+{
+  "code": 200,
+  "message": "インポート処理完了",
+  "data": {
+    "importLogId": 1,
+    "fileName": "寮マスタ.xlsx",
+    "importType": "DORMITORY",
+    "totalCount": 10,
+    "successCount": 10,
+    "errorCount": 0,
+    "errorMessages": [],
+    "importStatus": 1
+  }
+}
+```
+
+**importStatus**: 1=成功, 2=一部失敗, 3=失敗
+
+---
+
+### 13.2 インポート履歴検索（単一）
+
+```
+GET /api/import/{id}
+```
+
+**認証**: 要 JWT
+
+| パラメータ | 型 | 必須 | 説明 |
+|-----------|-----|------|------|
+| id (Path) | Long | ✅ | インポートログID |
+
+**Response**: `Result<ImportLog>`
+
+---
+
+### 13.3 インポート履歴一覧検索
+
+```
+GET /api/import/list?importType=&importStatus=&pageNum=1&pageSize=10
+```
+
+**認証**: 要 JWT
+
+| パラメータ | 型 | 必須 | 説明 |
+|-----------|-----|------|------|
+| importType | String | - | インポート種別で絞り込み |
+| importStatus | Integer | - | 状態: 0=処理中, 1=成功, 2=一部失敗, 3=失敗 |
+| pageNum | Integer | - | ページ番号（デフォルト: 1） |
+| pageSize | Integer | - | 1ページの件数（デフォルト: 10） |
+
+**Response**: `Result<PageResponse<ImportLog>>`
+
+---
+
+### 13.4 CSV エクスポート
+
+```
+GET /api/import/export?exportType=RESIDENT&billingMonth=2026-07&dormitoryId=1&region=
+```
+
+**認証**: 要 JWT
+
+| パラメータ | 型 | 必須 | 説明 |
+|-----------|-----|------|------|
+| exportType | String | ✅ | 出力種別: RESIDENT / BILLING / VACANCY |
+| billingMonth | String | - | 対象年月（yyyy-MM） |
+| dormitoryId | Long | - | 寮ID（絞り込み） |
+| region | String | - | 地域（絞り込み） |
+
+**Response**: `Result<ExportResultResponse>`
+
+```json
+{
+  "code": 200,
+  "data": {
+    "rows": [["ヘッダー1", "ヘッダー2"], ["データ1", "データ2"]],
+    "exportType": "RESIDENT",
+    "totalCount": 100,
+    "fileName": "resident_2026-07.csv",
+    "headers": ["列1", "列2"]
+  }
+}
+```
+
+---
+
+## 14. 帳票・統計 API
+
+### 14.1 ダッシュボードサマリー
+
+システム全体のサマリー情報を取得する。
+
+```
+GET /api/reports/summary
+```
+
+**認証**: 要 JWT
+
+**Response**: `Result<SummaryReportResponse>`
+
+```json
+{
+  "code": 200,
+  "data": {
+    "totalDormitories": 5,
+    "totalRooms": 20,
+    "vacantRooms": 8,
+    "currentResidents": 10,
+    "totalResidentRecords": 13,
+    "employeesWithoutResident": 2
+  }
+}
+```
+
+---
+
+### 14.2 寮別稼働率レポート
+
+寮ごとの部屋稼働率を取得する。
+
+```
+GET /api/reports/occupancy?region=
+```
+
+**認証**: 要 JWT
+
+| パラメータ | 型 | 必須 | 説明 |
+|-----------|-----|------|------|
+| region | String | - | 地域で絞り込み（省略時は全地域） |
+
+**Response**: `Result<List<OccupancyReportResponse>>`
+
+```json
+{
+  "code": 200,
+  "data": [
+    {
+      "dormitoryId": 1,
+      "dormName": "東京第一寮",
+      "region": "東京",
+      "totalRooms": 6,
+      "occupiedRooms": 3,
+      "vacantRooms": 3,
+      "totalCapacity": 12,
+      "totalOccupancy": 5,
+      "occupancyRate": 50.0
+    }
+  ]
+}
+```
+
+---
+
+## 15. 開発用 API（dev/qa 環境のみ）
 
 > **注意**: これらのAPIは `@Profile({"dev", "qa"})` により本番環境では無効化されています。
 
-### 14.1 認証テスト
+### 15.1 認証テスト
 
 ```
 GET /api/test/auth
@@ -1259,7 +1523,7 @@ GET /api/test/auth
 
 **認証**: 不要
 
-現在の認証状態を確認する。フロントエンド開発時のトークン検証に使用。
+現在の認証状態を確認する。
 
 **Response (認証済み)**:
 ```
@@ -1273,15 +1537,13 @@ User is not authenticated
 
 ---
 
-### 14.2 JWT トークン発行
+### 15.2 JWT トークン発行
 
 ```
 GET /test/token?userId=admin
 ```
 
 **認証**: 不要
-
-任意のユーザーIDのJWTトークンを生成する。フロントエンド開発時に使用。
 
 | パラメータ | 型 | 必須 | 説明 |
 |-----------|-----|------|------|
@@ -1290,9 +1552,61 @@ GET /test/token?userId=admin
 **Response**:
 ```json
 {
-  "success": true,
+  "code": 200,
   "message": "JWT token generated for userId: admin",
-  "body": "eyJhbGciOiJIUzI1NiJ9..."
+  "data": "eyJhbGciOiJIUzI1NiJ9..."
+}
+```
+
+---
+
+### 15.3 テーブルカラム一覧（デバッグ用）
+
+```
+GET /test/columns?tableName=tbl_user
+```
+
+**認証**: 不要
+
+| パラメータ | 型 | 必須 | 説明 |
+|-----------|-----|------|------|
+| tableName | String | ✅ | テーブル名 |
+
+**Response**: `Result<List<Map<String, Object>>>`
+
+---
+
+## エラーレスポンス例
+
+### 401 未認証
+```json
+{
+  "code": 401,
+  "message": "未ログインまたはトークン期限切れ"
+}
+```
+
+### 403 権限なし
+```json
+{
+  "code": 403,
+  "message": "権限がありません"
+}
+```
+
+### 409 楽観ロック競合
+```json
+{
+  "code": 400,
+  "message": "同時更新による競合が発生しました。再試行してください。"
+}
+```
+
+### 500 サーバーエラー
+```json
+{
+  "code": 500,
+  "message": "サーバー内部エラーが発生しました"
 }
 ```
 
@@ -1334,6 +1648,7 @@ GET /test/token?userId=admin
 | gender | String | 性別: MALE / FEMALE |
 | nationality | String | 国籍 |
 | deptId | Long | 所属部門ID |
+| deptName | String | 部門名（JOIN） |
 | firstUseDate | LocalDate | 初回入寮日 |
 | phone | String | 電話番号 |
 | email | String | メール |
@@ -1341,6 +1656,7 @@ GET /test/token?userId=admin
 | resignDate | LocalDate | 退職日 |
 | empStatus | Integer | 状態: 1=在職, 2=離職, 3=休職中 |
 | version | Long | 楽観ロックバージョン |
+| createBy / createTime / updateBy / updateTime | - | 監査フィールド |
 
 ### Dormitory
 | フィールド | 型 | 説明 |
@@ -1351,8 +1667,12 @@ GET /test/token?userId=admin
 | address | String | 住所 |
 | dormCondition | String | 入居条件: MALE / FEMALE / ANY |
 | totalRooms | Integer | 総部屋数 |
+| memo1 | String | メモ1 |
+| memo2 | String | メモ2 |
+| memo3 | String | メモ3 |
 | status | Integer | 状態: 1=運用中, 0=停止中 |
 | version | Long | 楽観ロックバージョン |
+| createBy / createTime / updateBy / updateTime | - | 監査フィールド |
 
 ### Room
 | フィールド | 型 | 説明 |
@@ -1360,7 +1680,6 @@ GET /test/token?userId=admin
 | id | Long | 部屋ID（PK） |
 | dormitoryId | Long | 所属寮ID |
 | roomNumber | String | 部屋番号 |
-| floor | Integer | 階数 |
 | capacity | Integer | 定員 |
 | currentOccupancy | Integer | 現在入居者数 |
 | dailyRate | BigDecimal | 一日単価 |
@@ -1371,6 +1690,10 @@ GET /test/token?userId=admin
 | memo3 | String | メモ3 |
 | status | Integer | 状態: 1=空室, 2=満室, 0=使用不可 |
 | version | Long | 楽観ロックバージョン |
+| dormName | String | 寮名（JOIN） |
+| dormCondition | String | 入居条件（JOIN） |
+| region | String | 地域（JOIN） |
+| createBy / createTime / updateBy / updateTime | - | 監査フィールド |
 
 ### ResidentRecord
 | フィールド | 型 | 説明 |
@@ -1384,36 +1707,48 @@ GET /test/token?userId=admin
 | isActive | Integer | 入居状態: 1=入居中, 0=退寮済 |
 | notes | String | 備考 |
 | totalFee | BigDecimal | 利用料金合計（退寮時に計算・設定） |
-| dailyRate | BigDecimal | 日額（部屋テーブルからJOIN） |
-| dormName | String | 寮名（JOIN） |
+| status | String | 状態 |
+| version | Long | 楽観ロックバージョン |
 | roomNumber | String | 部屋番号（JOIN） |
+| dormitoryId | Long | 寮ID（JOIN） |
+| dormName | String | 寮名（JOIN） |
+| dailyRate | BigDecimal | 日額（JOIN） |
 | empName | String | 社員名（JOIN） |
 | empNo | String | 工番（JOIN） |
+| createBy / createTime / updateBy / updateTime | - | 監査フィールド |
+
+### DormManager（責任者）
+| フィールド | 型 | 説明 |
+|-----------|-----|------|
+| id | Long | 責任者ID（PK） |
+| dormitoryId | Long | 寮ID |
+| employeeId | Long | 社員ID |
+| startDate | LocalDate | 開始日 |
+| endDate | LocalDate | 終了日（NULL=在任中） |
+| status | Integer | 状態: 1=在任中, 0=退任 |
 | version | Long | 楽観ロックバージョン |
+| dormName | String | 寮名（JOIN） |
+| empName | String | 社員名（JOIN） |
+| empNo | String | 工番（JOIN） |
+| createBy / createTime / updateBy / updateTime | - | 監査フィールド |
 
-### ChangeHistory
+### Billing（寮費請求）
 | フィールド | 型 | 説明 |
 |-----------|-----|------|
-| id | Long | 履歴ID（PK） |
-| tableName | String | 変更対象テーブル |
-| recordId | String | 変更対象レコードID |
-| operationType | String | 操作種別: INSERT / UPDATE / DELETE |
-| oldData | String | 変更前データ（JSON） |
-| newData | String | 変更後データ（JSON） |
-| changedBy | String | 変更者 |
-| changedTime | LocalDateTime | 変更日時 |
-| remarks | String | 備考 |
-
-### Billing
-| フィールド | 型 | 説明 |
-|-----------|-----|------|
-| id | Long | 料金設定ID（PK） |
-| roomId | Long | 部屋ID |
+| id | Long | 請求ID（PK） |
+| residentRecordId | Long | 入居履歴ID |
+| billingMonth | String | 請求年月（yyyy-MM） |
+| daysCount | Integer | 日数 |
 | dailyRate | BigDecimal | 日額 |
-| memo1 | String | メモ1 |
-| memo2 | String | メモ2 |
-| memo3 | String | メモ3 |
+| amount | BigDecimal | 請求金額 |
+| status | Integer | 状態 |
+| notes | String | 備考 |
 | version | Long | 楽観ロックバージョン |
+| empName | String | 社員名（JOIN） |
+| empNo | String | 工番（JOIN） |
+| roomNumber | String | 部屋番号（JOIN） |
+| dormName | String | 寮名（JOIN） |
+| createBy / createTime / updateBy / updateTime | - | 監査フィールド |
 
 ### OperationLog
 | フィールド | 型 | 説明 |
@@ -1426,228 +1761,26 @@ GET /test/token?userId=admin
 | description | String | 操作説明 |
 | clientIp | String | クライアントIP |
 | traceId | String | トレースID |
+| requestUrl | String | リクエストURL |
+| httpMethod | String | HTTPメソッド |
+| requestParams | String | リクエストパラメータ |
+| beforeJson | String | 変更前JSON |
+| afterJson | String | 変更後JSON |
 | resultStatus | Integer | 結果: 0=失敗, 1=成功 |
 | version | Long | 楽観ロックバージョン |
+| createBy / createTime / updateBy / updateTime | - | 監査フィールド |
 
----
-
-## 12. Excelインポート API
-
-### 14.1 Excelファイルアップロード・インポート
-
-Excelファイルをアップロードし、指定した種別のデータをインポートする。
-
-```
-POST /api/import/upload?importType=DORMITORY&createBy=admin
-```
-
-**認証**: 要 JWT
-
-**Content-Type**: `multipart/form-data`
-
-| パラメータ | 型 | 必須 | 説明 |
-|-----------|-----|------|------|
-| file | File | ✅ | アップロードするExcelファイル（.xlsx/.xls） |
-| importType | String | ✅ | インポート種別: DORMITORY / ROOM / EMPLOYEE / RESIDENT / BILLING |
-| createBy | String | - | 操作者ID（デフォルト: system） |
-
-**Response (成功)**:
-```json
-{
-  "success": true,
-  "message": "インポート処理完了",
-  "body": {
-    "importLogId": 1,
-    "fileName": "寮マスタ.xlsx",
-    "importType": "DORMITORY",
-    "totalCount": 10,
-    "successCount": 10,
-    "errorCount": 0,
-    "errorMessages": [],
-    "importStatus": 1
-  }
-}
-```
-
-**Response (一部失敗)**:
-```json
-{
-  "success": true,
-  "message": "インポート処理完了",
-  "body": {
-    "importLogId": 2,
-    "fileName": "部屋情報.xlsx",
-    "importType": "ROOM",
-    "totalCount": 20,
-    "successCount": 18,
-    "errorCount": 2,
-    "errorMessages": ["行3: 寮IDが空です", "行15: 部屋番号が空です"],
-    "importStatus": 2
-  }
-}
-```
-
----
-
-### 14.2 インポート履歴検索（単一）
-
-```
-GET /api/import/{id}
-```
-
-**認証**: 要 JWT
-
-| パラメータ | 型 | 必須 | 説明 |
-|-----------|-----|------|------|
-| id (Path) | Long | ✅ | インポートログID |
-
-**Response**: `Result<ImportLog>`
-
----
-
-### 14.3 インポート履歴一覧検索
-
-```
-GET /api/import/list?importType=&importStatus=&pageNum=1&pageSize=10
-```
-
-**認証**: 要 JWT
-
-| パラメータ | 型 | 必須 | 説明 |
-|-----------|-----|------|------|
-| importType | String | - | インポート種別で絞り込み |
-| importStatus | Integer | - | 状態: 0=処理中, 1=成功, 2=一部失敗, 3=失敗 |
-| pageNum | Integer | - | ページ番号（デフォルト: 1） |
-| pageSize | Integer | - | 1ページの件数（デフォルト: 10） |
-
-**Response**: `Result<PageResponse<ImportLog>>`
-
-
-
-## 14. 帳票・統計 API
-
-### 16.1 ダッシュボードサマリー
-
-システム全体のサマリー情報を取得する。
-
-```
-GET /api/reports/summary
-```
-
-**認証**: 要 JWT
-
-**Response**:
-```json
-{
-  "success": true,
-  "body": {
-    "totalDormitories": 5,
-    "totalRooms": 20,
-    "vacantRooms": 8,
-    "currentResidents": 10,
-    "totalResidentRecords": 13,
-    "employeesWithoutResident": 2,
-    "totalBillingAmount": "465000.00",
-    "totalBillingCount": 15
-  }
-}
-```
-
----
-
-### 16.2 寮別稼働率レポート
-
-寮ごとの部屋稼働率を取得する。
-
-```
-GET /api/reports/occupancy?region=
-```
-
-**認証**: 要 JWT
-
-| パラメータ | 型 | 必須 | 説明 |
-|-----------|-----|------|------|
-| region | String | - | 地域で絞り込み（省略時は全地域） |
-
-**Response**:
-```json
-{
-  "success": true,
-  "body": [
-    {
-      "dormitoryId": 1,
-      "dormName": "東京第一寮",
-      "region": "東京",
-      "totalRooms": 6,
-      "occupiedRooms": 3,
-      "vacantRooms": 3,
-      "occupancyRate": 50.0
-    }
-  ]
-}
-```
-
----
-
-### 16.3 請求サマリー
-
-指定した月または全期間の請求サマリーを取得する。
-
-```
-GET /api/reports/billing?month=2026-06
-```
-
-**認証**: 要 JWT
-
-| パラメータ | 型 | 必須 | 説明 |
-|-----------|-----|------|------|
-| month | String | - | 対象年月（yyyy-MM）。省略時は全期間の集計 |
-
-**Response**:
-```json
-{
-  "success": true,
-  "body": {
-    "billingMonth": "2026-06",
-    "billingCount": 10,
-    "totalDays": 310,
-    "totalAmount": 465000.00
-  }
-}
-```
-
----
-
-## エラーレスポンス例
-
-### 401 未認証
-```json
-{
-  "success": false,
-  "message": "未登录或Token已过期，请重新登录"
-}
-```
-
-### 403 権限なし
-```json
-{
-  "success": false,
-  "message": "没有权限访问该资源"
-}
-```
-
-### 409 楽観ロック競合
-```json
-{
-  "success": false,
-  "message": "同时更新による竞合が発生しました。再試行してください。"
-}
-```
-
-### 500 サーバーエラー
-```json
-{
-  "success": false,
-  "message": "サーバー内部エラーが発生しました"
-}
-```
+### ImportLog
+| フィールド | 型 | 説明 |
+|-----------|-----|------|
+| id | Long | ログID（PK） |
+| fileName | String | ファイル名 |
+| importType | String | インポート種別 |
+| totalCount | Integer | 総件数 |
+| successCount | Integer | 成功件数 |
+| errorCount | Integer | エラー件数 |
+| errorDetails | String | エラー詳細 |
+| importStatus | Integer | 状態: 0=処理中, 1=成功, 2=一部失敗, 3=失敗 |
+| operatorId | String | 操作者ID |
+| version | Long | 楽観ロックバージョン |
+| createBy / createTime / updateBy / updateTime | - | 監査フィールド |

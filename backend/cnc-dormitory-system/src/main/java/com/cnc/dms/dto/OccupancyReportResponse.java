@@ -38,6 +38,6 @@ public class OccupancyReportResponse {
     /** 現在入居者数（全室の入居数合計） */
     private Integer totalOccupancy;
 
-    /** 定員ベース稼働率 (%) = totalOccupancy / totalCapacity * 100 */
+    /** 部屋数ベース稼働率 (%) = occupiedRooms / totalRooms * 100 */
     private Double occupancyRate;
 }

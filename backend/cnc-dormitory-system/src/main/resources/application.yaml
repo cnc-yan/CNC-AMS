@@ -1,8 +1,6 @@
 spring:
   application:
     name: cnc-dormitory-system
-  profiles:
-    active: @spring.profiles.active@
 
 mybatis:
   mapper-locations: classpath:mapper/*.xml

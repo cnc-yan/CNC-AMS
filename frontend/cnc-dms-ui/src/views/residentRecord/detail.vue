@@ -1,16 +1,19 @@
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getResidentRecord, checkout, deleteResidentRecord, transferRoom, getLongTermUsageInfo } from '@/api/residentRecord'
-import { getEmployee, getEmployeeList } from '@/api/employee'
-import { getRoom, getRoomList } from '@/api/room'
-import { getDormitory, getDormitoryList } from '@/api/dormitory'
+import { getEmployee } from '@/api/employee'
+import { getRoom } from '@/api/room'
+import { getDormitory } from '@/api/dormitory'
 import { useAuthStore } from '@/store/auth'
+import { useMasterData } from '@/composables/useMasterData'
+import { today } from '@/utils/date'
 
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const { employeeOptions, roomOptions, dormitoryOptions, fetchAllOptions } = useMasterData()
 const recordId = Number(route.params.id)
 
 const loading = ref(false)
@@ -26,41 +29,12 @@ const employeeInfo = ref(null)
 const roomInfo = ref(null)
 const dormitoryInfo = ref(null)
 
-// ==================== 選択肢データ ====================
-const employeeOptions = ref([])
-const roomOptions = ref([])
-const dormitoryOptions = ref([])
-
-async function fetchEmployeeOptions() {
-  try {
-    const res = await getEmployeeList({ pageNum: 1, pageSize: 999 })
-    if (res && res.success) {
-      employeeOptions.value = (res.body?.list || []).map(e => ({
-        value: e.id, label: `${e.empName}（${e.empNo}）`,
-      }))
-    }
-  } catch { /* ignore */ }
-}
-async function fetchRoomOptions() {
-  try {
-    const res = await getRoomList({ pageNum: 1, pageSize: 999 })
-    if (res && res.success) {
-      roomOptions.value = (res.body?.list || []).map(r => ({
-        value: r.id, label: `${r.dormName || ''} ${r.roomNumber}号室`.trim(),
-      }))
-    }
-  } catch { /* ignore */ }
-}
-async function fetchDormitoryOptions() {
-  try {
-    const res = await getDormitoryList({ pageNum: 1, pageSize: 999 })
-    if (res && res.success) {
-      dormitoryOptions.value = (res.body?.list || []).map(d => ({
-        value: d.id, label: d.dormName,
-      }))
-    }
-  } catch { /* ignore */ }
-}
+// ==================== 部屋選択肢フィルタリング（寮選択に連動） ====================
+const filteredTransferRoomOptions = computed(() =>
+  transferForm.dormitoryId
+    ? roomOptions.value.filter(r => r.dormitoryId === transferForm.dormitoryId && r.status !== 0)
+    : []
+)
 
 // ==================== チェックアウト ====================
 const checkoutDialogVisible = ref(false)
@@ -73,11 +47,13 @@ const transferDialogVisible = ref(false)
 const transferFormRef = ref(null)
 const transferLoading = ref(false)
 const transferForm = reactive({
+  dormitoryId: null,
   newRoomId: null,
   transferDate: '',
 })
 
 const transferRules = {
+  dormitoryId: [{ required: true, message: '寮を選択してください', trigger: 'change' }],
   newRoomId: [{ required: true, message: '新しい部屋を選択してください', trigger: 'change' }],
   transferDate: [{ required: true, message: '移動日を選択してください', trigger: 'change' }],
 }
@@ -129,7 +105,7 @@ function goBack() { router.push('/resident/records') }
 
 // ==================== チェックアウト ====================
 function openCheckoutDialog() {
-  checkoutDate.value = new Date().toISOString().split('T')[0]
+  checkoutDate.value = today()
   if (checkoutFormRef.value) checkoutFormRef.value.resetFields()
   checkoutDialogVisible.value = true
 }
@@ -157,8 +133,8 @@ async function handleCheckout() {
 
 // ==================== 部屋移動 ====================
 function openTransferDialog() {
-  transferForm.newRoomId = null
-  transferForm.transferDate = new Date().toISOString().split('T')[0]
+  transferForm.dormitoryId = null; transferForm.newRoomId = null
+  transferForm.transferDate = today()
   if (transferFormRef.value) transferFormRef.value.resetFields()
   transferDialogVisible.value = true
 }
@@ -226,9 +202,7 @@ function handleDelete() {
 
 onMounted(() => {
   fetchDetail()
-  fetchEmployeeOptions()
-  fetchRoomOptions()
-  fetchDormitoryOptions()
+  fetchAllOptions()
 })
 </script>
 
@@ -322,9 +296,16 @@ onMounted(() => {
           <span v-if="employeeInfo">{{ employeeInfo.empName }}（{{ employeeInfo.empNo }}）</span>
           <span v-else>社員ID: {{ detail.employeeId }}</span>
         </el-form-item>
+        <el-form-item label="寮" prop="dormitoryId">
+          <el-select v-model="transferForm.dormitoryId" placeholder="寮を選択" filterable clearable
+            style="width: 100%" @change="transferForm.newRoomId = null">
+            <el-option v-for="d in dormitoryOptions" :key="d.value" :value="d.value" :label="d.label" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="新しい部屋" prop="newRoomId">
-          <el-select v-model="transferForm.newRoomId" placeholder="部屋を選択" filterable clearable style="width: 100%">
-            <el-option v-for="r in roomOptions" :key="r.value" :value="r.value" :label="r.label" />
+          <el-select v-model="transferForm.newRoomId" placeholder="部屋を選択" filterable clearable
+            style="width: 100%" :disabled="!transferForm.dormitoryId">
+            <el-option v-for="r in filteredTransferRoomOptions" :key="r.value" :value="r.value" :label="r.label" />
           </el-select>
         </el-form-item>
         <el-form-item label="移動日" prop="transferDate">

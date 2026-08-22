@@ -14,27 +14,52 @@ export const useAuthStore = defineStore('auth', () => {
   // --- actions ---
   async function login(useridInput, passwordInput) {
     const res = await loginApi(useridInput, passwordInput)
-    // 后端统一返回 Result<T> 包装：{ success, message, body: T }
-    // loginApi 已解包一层 (res.data)，Result 结构在 res 上，token 在 res.body.token
+    console.log('login response:', res)  // ★ デバッグ
     if (res.success && res.body?.token) {
       token.value = res.body.token
       localStorage.setItem('token', res.body.token)
+      console.log('token saved:', token.value)
       return true
     }
     return false
   }
 
+  /*
   async function fetchCurrentUser() {
     if (!token.value) return
     try {
       const data = await getCurrentUser()
-      // 后端统一返回 Result<T> 包装，实际数据在 data.body
+      // client.js 响应拦截器已转换为 { success, message, body: T }
       if (data.success && data.body) {
         userid.value = data.body.userid || data.body.username || ''
         username.value = data.body.userName || data.body.username || ''
       }
     } catch {
       // token invalid — force logout
+      logout()
+    }
+  }
+*/
+  async function fetchCurrentUser() {
+    if (!token.value) {
+      console.warn('fetchCurrentUser: no token')
+      return
+    }
+    try {
+      const data = await getCurrentUser()
+      console.log('fetchCurrentUser raw data:', data)
+      if (data.success && data.body) {
+        console.log('fetchCurrentUser body:', data.body)
+        userid.value = data.body.userid || data.body.username || ''
+        username.value = data.body.userName || data.body.username || ''
+        console.log('username set to:', username.value)
+      } else {
+        // ★ 認証失敗時もログアウト処理を実行
+        console.warn('fetchCurrentUser: success false or no body', data)
+        logout()
+      }
+    } catch (error) {
+      console.error('fetchCurrentUser error:', error)
       logout()
     }
   }

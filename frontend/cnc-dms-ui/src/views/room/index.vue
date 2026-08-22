@@ -55,8 +55,18 @@ const rules = {
   roomNumber: [{ required: true, message: '部屋番号を入力してください', trigger: 'blur' }],
 }
 
-const statusMap = { 1: '空室', 2: '満室', 0: '使用不可' }
-const statusTypeMap = { 1: 'success', 2: 'warning', 0: 'info' }
+const statusMap = { 1: '空室', 2: '満室', 3: '空枠あり', 0: '使用不可' }
+const statusTypeMap = { 1: 'success', 2: 'danger', 3: 'warning', 0: 'info' }
+
+/** 現在人数と定員から表示用ステータスを算出 */
+function getDisplayStatus(row) {
+  if (row.status === 0) return 0
+  const occ = row.currentOccupancy ?? 0
+  const cap = row.capacity ?? 0
+  if (occ === 0) return 1
+  if (occ < cap) return 3
+  return 2
+}
 
 async function fetchList() {
   loading.value = true
@@ -71,7 +81,11 @@ async function fetchList() {
           list = list.filter(r => (r.roomNumber || '').includes(searchForm.roomNumber))
         }
         if (searchForm.status !== null && searchForm.status !== '') {
-          list = list.filter(r => r.status === searchForm.status)
+          if (searchForm.status === 3) {
+            list = list.filter(r => getDisplayStatus(r) === 3)
+          } else {
+            list = list.filter(r => r.status === searchForm.status)
+          }
         }
         tableData.value = list
         total.value = list.length
@@ -80,12 +94,17 @@ async function fetchList() {
       const params = { pageNum: pageNum.value, pageSize: pageSize.value }
       if (searchForm.dormitoryId) params.dormitoryId = searchForm.dormitoryId
       if (searchForm.roomNumber) params.roomNumber = searchForm.roomNumber
-      if (searchForm.status !== null && searchForm.status !== '') params.status = searchForm.status
+      // 空枠あり(3)はバックエンド未対応のためクライアント側でフィルタ
+      if (searchForm.status !== null && searchForm.status !== '' && searchForm.status !== 3) params.status = searchForm.status
       const res = await getRoomList(params)
       if (res && res.success) {
         const body = res.body || {}
-        tableData.value = body.list || []
-        total.value = body.total || 0
+        let list = body.list || []
+        if (searchForm.status === 3) {
+          list = list.filter(r => getDisplayStatus(r) === 3)
+        }
+        tableData.value = list
+        total.value = searchForm.status === 3 ? list.length : (body.total || 0)
       } else ElMessage.error(res?.message || '検索に失敗しました')
     }
   } catch (err) { ElMessage.error(err?.response?.data?.message || err?.message || 'リクエスト失敗') }
@@ -227,8 +246,9 @@ onMounted(() => {
             <el-input v-model="searchForm.roomNumber" placeholder="部分一致" clearable @keyup.enter="handleSearch" />
           </el-form-item>
           <el-form-item label="状態">
-            <el-select v-model="searchForm.status" placeholder="すべて" clearable style="width: 120px">
+            <el-select v-model="searchForm.status" placeholder="すべて" clearable style="width: 130px">
               <el-option :value="1" label="空室" />
+              <el-option :value="3" label="空枠あり" />
               <el-option :value="2" label="満室" />
               <el-option :value="0" label="使用不可" />
             </el-select>
@@ -242,6 +262,11 @@ onMounted(() => {
 
       <el-table :data="tableData" border v-loading="loading" @selection-change="handleSelectionChange" @row-dblclick="handleRowClick">
         <el-table-column type="selection" width="50" />
+        <el-table-column label="状態" width="90" align="center">
+          <template #default="{ row }">
+            <el-tag :type="statusTypeMap[getDisplayStatus(row)] || 'info'" size="small">{{ statusMap[getDisplayStatus(row)] || '-' }}</el-tag>
+          </template>
+        </el-table-column>
         <el-table-column label="部屋ID" width="70" prop="id" />
         <el-table-column label="寮名称" min-width="120" prop="dormName" />
         <el-table-column label="部屋番号" width="120" prop="roomNumber" />
@@ -258,11 +283,6 @@ onMounted(() => {
         </el-table-column>
         <el-table-column label="メモ" min-width="140" show-overflow-tooltip>
           <template #default="{ row }">{{ [row.memo1, row.memo2, row.memo3].filter(Boolean).join(' / ') || '-' }}</template>
-        </el-table-column>
-        <el-table-column label="状態" width="80" align="center">
-          <template #default="{ row }">
-            <el-tag :type="statusTypeMap[row.status] || 'info'" size="small">{{ statusMap[row.status] || '-' }}</el-tag>
-          </template>
         </el-table-column>
         <el-table-column label="操作" width="160" fixed="right">
           <template #default="{ row }">

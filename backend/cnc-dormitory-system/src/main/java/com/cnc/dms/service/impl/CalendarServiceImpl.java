@@ -1,6 +1,7 @@
 package com.cnc.dms.service.impl;
 
 import com.cnc.dms.dto.CalendarOccupancyResponse;
+import com.cnc.dms.dto.CalendarOccupancyResponse.OccupantInfo;
 import com.cnc.dms.dto.CalendarOccupancyResponse.RoomOccupancy;
 import com.cnc.dms.entity.Dormitory;
 import com.cnc.dms.entity.ResidentRecord;
@@ -53,12 +54,12 @@ public class CalendarServiceImpl implements CalendarService {
         // 3. Get all rooms for the dormitory
         List<Room> rooms = roomMapper.findByDormitoryId(dormitoryId);
 
-        // 4. Get active resident records overlapping with the month
+        // 4. Get ALL resident records overlapping with the month (including checked-out records for historical view)
         YearMonth yearMonth = YearMonth.of(year, month);
         LocalDate monthStart = yearMonth.atDay(1);
         LocalDate monthEnd = yearMonth.atEndOfMonth();
 
-        List<ResidentRecord> records = residentRecordMapper.findByDormitoryAndDateRange(
+        List<ResidentRecord> records = residentRecordMapper.findByDormitoryAndDateRangeAll(
                 dormitoryId, monthStart, monthEnd
         );
 
@@ -68,16 +69,29 @@ public class CalendarServiceImpl implements CalendarService {
 
         int daysInMonth = yearMonth.lengthOfMonth();
 
-        // 5. For each room, compute daily status
+        // 5. For each room, compute daily status, occupancy and occupants
         List<RoomOccupancy> roomOccupancies = new ArrayList<>();
         for (Room room : rooms) {
             Map<Integer, String> dayStatus = new HashMap<>(daysInMonth);
+            Map<Integer, Integer> dailyOccupancy = new HashMap<>(daysInMonth);
+            Map<Integer, List<OccupantInfo>> dailyOccupants = new HashMap<>(daysInMonth);
             List<ResidentRecord> roomRecords = recordsByRoom.getOrDefault(room.getId(), Collections.emptyList());
 
             for (int day = 1; day <= daysInMonth; day++) {
                 LocalDate currentDate = yearMonth.atDay(day);
-                String status = computeDayStatus(roomRecords, currentDate);
-                dayStatus.put(day, status);
+                List<ResidentRecord> activeRecords = getActiveRecordsForDate(roomRecords, currentDate);
+
+                dayStatus.put(day, computeDayStatus(roomRecords, currentDate));
+                dailyOccupancy.put(day, activeRecords.size());
+                dailyOccupants.put(day, activeRecords.stream()
+                        .map(r -> OccupantInfo.builder()
+                                .employeeId(r.getEmployeeId())
+                                .empName(r.getEmpName())
+                                .empNo(r.getEmpNo())
+                                .checkoutDate(r.getCheckoutDate())
+                                .active(r.getIsActive() != null && r.getIsActive() == 1)
+                                .build())
+                        .collect(Collectors.toList()));
             }
 
             roomOccupancies.add(RoomOccupancy.builder()
@@ -85,7 +99,10 @@ public class CalendarServiceImpl implements CalendarService {
                     .roomNumber(room.getRoomNumber())
                     .capacity(room.getCapacity())
                     .dailyRate(room.getDailyRate())
+                    .roomStatus(room.getStatus())
                     .days(dayStatus)
+                    .dailyOccupancy(dailyOccupancy)
+                    .dailyOccupants(dailyOccupants)
                     .build());
         }
 
@@ -94,6 +111,7 @@ public class CalendarServiceImpl implements CalendarService {
                 .month(month)
                 .dormitoryId(dormitoryId)
                 .dormitoryName(dormitory.getDormName())
+                .dormitoryStatus(dormitory.getStatus())
                 .rooms(roomOccupancies)
                 .build();
     }
@@ -144,5 +162,37 @@ public class CalendarServiceImpl implements CalendarService {
             }
         }
         return "VACANT";
+    }
+
+    /**
+     * 該当日に入居中（アクティブ）な入居レコードを取得
+     */
+    private List<ResidentRecord> getActiveRecordsForDate(List<ResidentRecord> records, LocalDate date) {
+        List<ResidentRecord> active = new ArrayList<>();
+        for (ResidentRecord record : records) {
+            LocalDate checkin = record.getCheckinDate();
+            LocalDate plannedCheckout = record.getPlannedCheckoutDate();
+            LocalDate checkout = record.getCheckoutDate();
+
+            if (checkin == null || checkin.isAfter(date)) {
+                continue;
+            }
+
+            // 実際に退去済み：退去日を含めて入居中
+            if (checkout != null) {
+                if (!checkout.isBefore(date)) {
+                    active.add(record);
+                }
+            } else if (plannedCheckout != null) {
+                // 退寮予定日あり：予定日を含めて入居中
+                if (!plannedCheckout.isBefore(date)) {
+                    active.add(record);
+                }
+            } else {
+                // 退去も退寮予定もなし
+                active.add(record);
+            }
+        }
+        return active;
     }
 }

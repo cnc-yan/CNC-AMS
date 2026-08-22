@@ -304,10 +304,6 @@ onMounted(() => fetchList())
         @row-dblclick="handleRowClick"
       >
         <el-table-column type="selection" width="50" />
-        <el-table-column label="部門コード" width="150" prop="deptCode" />
-        <el-table-column label="部門名" min-width="180" prop="deptName" />
-        <el-table-column label="地域" width="120" prop="region" />
-        <el-table-column label="表示順" width="80" prop="sortOrder" align="center" />
         <el-table-column label="状態" width="80" align="center">
           <template #default="{ row }">
             <el-tag :type="row.status === 1 ? 'success' : 'info'" size="small">
@@ -315,6 +311,10 @@ onMounted(() => fetchList())
             </el-tag>
           </template>
         </el-table-column>
+        <el-table-column label="部門コード" width="150" prop="deptCode" />
+        <el-table-column label="部門名" min-width="180" prop="deptName" />
+        <el-table-column label="地域" width="120" prop="region" />
+        <el-table-column label="表示順" width="80" prop="sortOrder" align="center" />
         <el-table-column label="操作" width="160" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" link size="small" @click="handleEdit(row)">編集</el-button>
@@ -353,9 +353,6 @@ onMounted(() => fetchList())
         </el-form-item>
         <el-form-item label="地域">
           <el-input v-model="form.region" placeholder="地域を入力" maxlength="50" />
-        </el-form-item>
-        <el-form-item label="親部門ID">
-          <el-input-number v-model="form.parentId" :min="0" :precision="0" placeholder="なし" />
         </el-form-item>
         <el-form-item label="表示順">
           <el-input-number v-model="form.sortOrder" :min="0" :precision="0" />

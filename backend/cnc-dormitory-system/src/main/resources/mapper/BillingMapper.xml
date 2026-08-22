@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.cnc.dms.mapper.BillingMapper">
+
+    <sql id="baseColumns">
+        b.id,
+        b.resident_record_id,
+        b.billing_month,
+        b.days_count,
+        b.daily_rate,
+        b.amount,
+        b.status,
+        b.notes,
+        b.version,
+        b.create_by,
+        b.create_time,
+        b.update_by,
+        b.update_time,
+        e.emp_name AS empName,
+        e.emp_no AS empNo,
+        rm.room_number AS roomNumber,
+        d.dorm_name AS dormName
+    </sql>
+
+    <sql id="joinTables">
+        FROM tbl_billing b
+        LEFT JOIN tbl_resident_record rr ON b.resident_record_id = rr.id
+        LEFT JOIN tbl_employee e ON rr.employee_id = e.id
+        LEFT JOIN tbl_room rm ON rr.room_id = rm.id
+        LEFT JOIN tbl_dormitory d ON rm.dormitory_id = d.id
+    </sql>
+
+    <select id="findById" resultType="com.cnc.dms.entity.Billing">
+        SELECT <include refid="baseColumns"/>
+        <include refid="joinTables"/>
+        WHERE b.id = #{id}
+    </select>
+
+    <select id="findByResidentAndMonth" resultType="com.cnc.dms.entity.Billing">
+        SELECT <include refid="baseColumns"/>
+        <include refid="joinTables"/>
+        WHERE b.resident_record_id = #{residentRecordId}
+          AND b.billing_month = #{billingMonth}
+    </select>
+
+    <select id="findByMonth" resultType="com.cnc.dms.entity.Billing">
+        SELECT <include refid="baseColumns"/>
+        <include refid="joinTables"/>
+        WHERE b.billing_month = #{billingMonth}
+        ORDER BY d.dorm_name ASC, rm.room_number ASC
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO tbl_billing (
+            resident_record_id, billing_month, days_count, daily_rate,
+            amount, status, notes, version, create_by, create_time
+        ) VALUES (
+            #{residentRecordId}, #{billingMonth}, #{daysCount}, #{dailyRate},
+            #{amount}, COALESCE(#{status}, 1), #{notes}, 0, #{createBy}, NOW()
+        )
+    </insert>
+
+    <update id="update">
+        UPDATE tbl_billing
+        <set>
+            <if test="daysCount != null">
+                days_count = #{daysCount},
+            </if>
+            <if test="dailyRate != null">
+                daily_rate = #{dailyRate},
+            </if>
+            <if test="amount != null">
+                amount = #{amount},
+            </if>
+            <if test="status != null">
+                status = #{status},
+            </if>
+            <if test="notes != null">
+                notes = #{notes},
+            </if>
+            version = version + 1,
+            <if test="updateBy != null and updateBy != ''">
+                update_by = #{updateBy},
+            </if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id} AND version = #{version}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM tbl_billing WHERE id = #{id}
+    </delete>
+
+    <select id="countByResidentRecordId" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM tbl_billing WHERE resident_record_id = #{residentRecordId}
+    </select>
+</mapper>

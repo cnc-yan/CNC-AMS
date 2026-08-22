@@ -196,9 +196,6 @@ onMounted(() => fetchDetail())
         <el-form-item label="地域">
           <el-input v-model="form.region" maxlength="50" />
         </el-form-item>
-        <el-form-item label="親部門ID">
-          <el-input-number v-model="form.parentId" :min="0" :precision="0" />
-        </el-form-item>
         <el-form-item label="表示順">
           <el-input-number v-model="form.sortOrder" :min="0" :precision="0" />
         </el-form-item>

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cnc.dms.mapper.UserMapper">
+    <sql id="baseColumns">userid, password, userName, enabled, create_by, create_time, update_by, update_time</sql>
+
+    <select id="findById" resultType="com.cnc.dms.entity.User">
+        SELECT <include refid="baseColumns"/> FROM tbl_user WHERE userid = #{userid}
+    </select>
+
+    <select id="findAll" resultType="com.cnc.dms.entity.User">
+        SELECT userid, userName, enabled, create_by, create_time, update_by, update_time
+        FROM tbl_user
+        <where>
+            <if test="userid != null and userid != ''">
+                AND userid LIKE CONCAT('%', #{userid}, '%')
+            </if>
+        </where>
+        ORDER BY create_time DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countAll" resultType="long">
+        SELECT COUNT(*) FROM tbl_user
+        <where>
+            <if test="userid != null and userid != ''">
+                AND userid LIKE CONCAT('%', #{userid}, '%')
+            </if>
+        </where>
+    </select>
+
+    <insert id="insert">
+        INSERT INTO tbl_user (userid, password, userName, enabled, create_by, create_time)
+        VALUES (#{userid}, #{password}, #{userName}, #{enabled}, #{createBy}, NOW())
+    </insert>
+
+    <update id="updateUser">
+        UPDATE tbl_user
+        <set>
+            <if test="userName != null">userName = #{userName},</if>
+            <if test="password != null">password = #{password},</if>
+            <if test="enabled != null">enabled = #{enabled},</if>
+            update_by = #{updateBy},
+            update_time = NOW()
+        </set>
+        WHERE userid = #{userid}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM tbl_user WHERE userid = #{userid}
+    </delete>
+</mapper>

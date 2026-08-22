@@ -17,13 +17,17 @@ async function fetchSummary() {
     if (res && res.success) {
       summaryData.value = res.body
       const d = res.body || {}
+      const totalRooms = d.totalRooms ?? 0
+      const vacantRooms = d.vacantRooms ?? 0
+      const occupiedRooms = totalRooms - vacantRooms
+      const occupancyRate = totalRooms > 0 ? Math.round((occupiedRooms / totalRooms) * 1000) / 10 : 0
       summaryCards.value = [
         { title: '総寮数', value: d.totalDormitories ?? '-', icon: 'HomeFilled', color: '#409eff' },
         { title: '総部屋数', value: d.totalRooms ?? '-', icon: 'ScaleToOriginal', color: '#67c23a' },
         { title: '空室数', value: d.vacantRooms ?? '-', icon: 'CircleCheck', color: '#e6a23c' },
         { title: '現在入居者', value: d.currentResidents ?? '-', icon: 'UserFilled', color: '#f56c6c' },
+        { title: '全体稼働率', value: totalRooms > 0 ? occupancyRate + '%' : '-', icon: 'Odometer', color: '#9b59b6' },
         { title: '未入居社員', value: d.employeesWithoutResident ?? '-', icon: 'Warning', color: '#909399' },
-
       ]
     } else ElMessage.error(res?.message || 'サマリー取得に失敗しました')
   } catch (err) { ElMessage.error(err?.response?.data?.message || err?.message || 'リクエスト失敗') }
@@ -100,9 +104,18 @@ onMounted(() => {
             <el-table-column label="総部屋数" width="80" prop="totalRooms" align="center" />
             <el-table-column label="入居中" width="80" prop="occupiedRooms" align="center" />
             <el-table-column label="空室" width="80" prop="vacantRooms" align="center" />
-            <el-table-column label="稼働率" width="100" align="center">
+            <el-table-column label="稼働率" width="200" align="center">
               <template #default="{ row }">
-                <el-progress :percentage="Math.round((row.occupancyRate || 0) * 100)" :status="row.occupancyRate >= 0.8 ? 'success' : row.occupancyRate >= 0.5 ? 'warning' : 'exception'" />
+                <div class="occupancy-cell">
+                  <el-progress
+                    :percentage="Math.round(row.occupancyRate || 0)"
+                    :status="(row.occupancyRate || 0) >= 80 ? 'success' : (row.occupancyRate || 0) >= 50 ? 'warning' : 'exception'"
+                    :stroke-width="18"
+                    :text-inside="true"
+                  >
+                    <span>{{ (row.occupancyRate || 0).toFixed(1) }}%</span>
+                  </el-progress>
+                </div>
               </template>
             </el-table-column>
           </el-table>
@@ -157,5 +170,13 @@ onMounted(() => {
   font-size: 13px;
   color: #909399;
   margin-top: 4px;
+}
+
+.occupancy-cell {
+  padding: 4px 0;
+  min-width: 160px;
+}
+.occupancy-cell .el-progress {
+  margin: 0;
 }
 </style>

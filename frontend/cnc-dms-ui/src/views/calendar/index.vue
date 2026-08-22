@@ -87,16 +87,70 @@ function isWeekend(day) {
   return d === 0 || d === 6
 }
 
+// 過去日かどうか（今日より前の日付）
+function isPastDay(day) {
+  if (!calendarData.value) return false
+  const today = dayjs()
+  const cellDate = dayjs(`${calendarData.value.year}-${String(calendarData.value.month).padStart(2, '0')}-${String(day).padStart(2, '0')}`)
+  return cellDate.isBefore(today, 'day')
+}
+
 // ==================== セルスタイル ====================
-function getCellClass(status, day) {
+function getCellClass(status, day, disabled, roomDisabled) {
   const classes = []
-  if (status === 'VACANT') classes.push('cell-vacant')
-  else if (status === 'OCCUPIED') classes.push('cell-occupied')
+  if (disabled) classes.push('cell-disabled')
+  else if (roomDisabled) classes.push('cell-room-disabled')
   else if (status === 'CHECKIN') classes.push('cell-checkin')
   else if (status === 'CHECKOUT') classes.push('cell-checkout')
+  if (isPastDay(day)) classes.push('cell-past')
   if (isWeekend(day)) classes.push('cell-weekend')
   if (isToday(day)) classes.push('cell-today')
   return classes
+}
+
+// セル全体の背景色（入居率に応じた色合い）- 未使用: スロット色で表現
+
+// サブスロットが空きかどうか
+function isSlotVacant(slotIndex, dailyOccupancy) {
+  return slotIndex >= dailyOccupancy
+}
+
+// サブスロットのスタイル
+// 入居日/退去日: 入居中スロットは凡例色、空きスロットは空き色で区別
+function getSlotClass(slotIndex, dailyOccupancy, capacity, status, day) {
+  const classes = ['cell-slot']
+  const isCheckSpecial = (status === 'CHECKIN' || status === 'CHECKOUT')
+  const past = isPastDay(day)
+  if (slotIndex < dailyOccupancy) {
+    // 入居中スロット：過去日でも元の色（赤/オレンジ/紫）で表示
+    classes.push(isCheckSpecial ? (status === 'CHECKIN' ? 'slot-checkin' : 'slot-checkout') : 'slot-occupied')
+  } else {
+    // 空きスロット：過去日はすべてグレー、未来は緑/黄
+    if (past) {
+      classes.push('slot-vacant-past')
+    } else if (dailyOccupancy === 0) {
+      classes.push('slot-vacant-full')
+    } else {
+      classes.push('slot-vacant-partial')
+    }
+  }
+  // 過去日はすべて操作不可
+  if (past) classes.push('slot-no-interact')
+  return classes
+}
+
+// スロットのツールチップ文言（社員情報付き）
+function getSlotTitle(slotIndex, room, day) {
+  const occupancy = room.dailyOccupancy?.[day] || 0
+  if (slotIndex < occupancy) {
+    const occupants = room.dailyOccupants?.[day] || []
+    const occupant = occupants[slotIndex]
+    if (occupant) {
+      return `${occupant.empName}（${occupant.empNo}）- 入居中`
+    }
+    return '入居中'
+  }
+  return occupancy === 0 ? '完全空室' : '空き枠'
 }
 
 // ==================== 日数 ====================
@@ -104,6 +158,22 @@ const daysInMonth = computed(() => {
   if (!calendarData.value) return 0
   return dayjs(`${calendarData.value.year}-${String(calendarData.value.month).padStart(2, '0')}-01`).daysInMonth()
 })
+
+// 寮が使用不可かどうか
+const isDormitoryDisabled = computed(() => {
+  return calendarData.value && calendarData.value.dormitoryStatus !== 1
+})
+
+// 部屋が使用不可かどうか（status=0 のみ「利用不可」）
+function isRoomDisabled(room) {
+  // tbl_room.status: 0=利用不可, 1=空室, 2=入居中, 3=予約済, 4=清掃中
+  return room.roomStatus === 0
+}
+
+// セルが非活性かどうか（寮使用不可 または 部屋使用不可）
+function isCellDisabled(room) {
+  return isDormitoryDisabled.value || isRoomDisabled(room)
+}
 
 // ==================== 状態ラベル ====================
 function getStatusLabel(status) {
@@ -118,13 +188,16 @@ function getStatusLabel(status) {
 
 // ==================== ツールチップ ====================
 const tooltipVisible = ref(false)
-const tooltipData = reactive({ roomNumber: '', day: 0, status: '' })
+const tooltipData = reactive({ roomNumber: '', day: 0, status: '', capacity: 0, occupancy: 0, occupants: [] })
 const tooltipPos = reactive({ x: 0, y: 0 })
 
 function showTooltip(event, room, day, status) {
   tooltipData.roomNumber = room.roomNumber
   tooltipData.day = day
   tooltipData.status = status
+  tooltipData.capacity = room.capacity || 1
+  tooltipData.occupancy = room.dailyOccupancy?.[day] || 0
+  tooltipData.occupants = room.dailyOccupants?.[day] || []
   tooltipPos.x = event.clientX
   tooltipPos.y = event.clientY
   tooltipVisible.value = true
@@ -132,6 +205,24 @@ function showTooltip(event, room, day, status) {
 
 function hideTooltip() {
   tooltipVisible.value = false
+}
+
+// ツールチップヘッダーのステータスラベル（全員退居済みなら「退居済み」）
+function getTooltipStatusLabel() {
+  if (tooltipData.occupants && tooltipData.occupants.length > 0) {
+    const allCheckedOut = tooltipData.occupants.every(o => o.active === false)
+    if (allCheckedOut) return '退居済み'
+  }
+  return getStatusLabel(tooltipData.status)
+}
+
+// ツールチップヘッダーのステータスタグ色
+function getTooltipStatusType() {
+  if (tooltipData.occupants && tooltipData.occupants.length > 0) {
+    const allCheckedOut = tooltipData.occupants.every(o => o.active === false)
+    if (allCheckedOut) return 'info'
+  }
+  return tooltipData.status === 'VACANT' ? 'success' : tooltipData.status === 'OCCUPIED' ? 'danger' : tooltipData.status === 'CHECKIN' ? 'warning' : 'info'
 }
 
 // ==================== 社員選択肢 ====================
@@ -167,6 +258,27 @@ const checkinRules = {
 
 function openCheckinDialog(room, day) {
   if (!calendarData.value) return
+  // 過去日は入居登録不可
+  if (isPastDay(day)) {
+    ElMessage.warning('過去日付のため入居登録できません')
+    return
+  }
+  // 寮が使用不可の場合は入居登録不可
+  if (isDormitoryDisabled.value) {
+    ElMessage.warning('この寮は現在使用不可です')
+    return
+  }
+  // 部屋が使用不可の場合は入居登録不可
+  if (isRoomDisabled(room)) {
+    ElMessage.warning('この部屋は現在使用不可です')
+    return
+  }
+  // 満室の場合は入居登録不可
+  const occupancy = room.dailyOccupancy?.[day] || 0
+  if (occupancy >= room.capacity) {
+    ElMessage.warning('この部屋は満室です')
+    return
+  }
   const dateStr = `${calendarData.value.year}-${String(calendarData.value.month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
   // デフォルトの退寮予定日：入寮日から30日後
   const defaultPlanned = dayjs(dateStr).add(30, 'day').format('YYYY-MM-DD')
@@ -244,10 +356,11 @@ watch(currentMonth, () => { if (selectedDormitoryId.value) fetchCalendarData() }
             <el-divider direction="vertical" />
             <!-- 凡例 -->
             <div class="legend">
-              <span class="legend-item"><span class="legend-dot dot-vacant"></span> 空室</span>
+              <span class="legend-item"><span class="legend-dot dot-vacant-full"></span> 完全空室</span>
+              <span class="legend-item"><span class="legend-dot dot-vacant-partial"></span> 空き枠</span>
               <span class="legend-item"><span class="legend-dot dot-occupied"></span> 入居中</span>
               <span class="legend-item"><span class="legend-dot dot-checkin"></span> 入居日</span>
-              <span class="legend-item"><span class="legend-dot dot-checkout"></span> 退去日</span>
+              <span class="legend-item"><span class="legend-dot dot-checkout"></span> 退去予定日</span>
             </div>
           </div>
         </div>
@@ -279,7 +392,7 @@ watch(currentMonth, () => { if (selectedDormitoryId.value) fetchCalendarData() }
               v-for="day in daysInMonth"
               :key="'h-' + day"
               class="grid-header grid-day-header"
-              :class="{ 'day-weekend': isWeekend(day), 'day-today': isToday(day) }"
+              :class="{ 'day-weekend': isWeekend(day), 'day-today': isToday(day), 'day-past': isPastDay(day) }"
             >
               <div class="day-num">{{ day }}</div>
               <div class="day-week">{{ getDayOfWeek(day) }}</div>
@@ -295,12 +408,28 @@ watch(currentMonth, () => { if (selectedDormitoryId.value) fetchCalendarData() }
                 v-for="day in daysInMonth"
                 :key="'d-' + room.roomId + '-' + day"
                 class="grid-cell"
-                :class="getCellClass(room.days[day], day)"
+                :class="getCellClass(room.days[day], day, isDormitoryDisabled, isRoomDisabled(room))"
                 @mouseenter="(e) => showTooltip(e, room, day, room.days[day])"
                 @mouseleave="hideTooltip"
-                @click="room.days[day] === 'VACANT' ? openCheckinDialog(room, day) : null"
               >
-                <span class="cell-status-label">{{ getStatusLabel(room.days[day]) }}</span>
+                <!-- 定員数に応じたサブスロット -->
+                <template v-if="isCellDisabled(room)">
+                  <div
+                    v-for="slot in room.capacity"
+                    :key="'sd-' + slot"
+                    class="cell-slot slot-disabled"
+                  ></div>
+                </template>
+                <template v-else>
+                  <div
+                    v-for="slot in room.capacity"
+                    :key="'s-' + slot"
+                    class="cell-slot"
+                    :class="getSlotClass(slot - 1, room.dailyOccupancy?.[day] || 0, room.capacity, room.days[day], day)"
+                    @click.stop="(!isPastDay(day) && isSlotVacant(slot - 1, room.dailyOccupancy?.[day] || 0)) ? openCheckinDialog(room, day) : null"
+                    :title="getSlotTitle(slot - 1, room, day)"
+                  ></div>
+                </template>
               </div>
             </template>
           </div>
@@ -309,7 +438,8 @@ watch(currentMonth, () => { if (selectedDormitoryId.value) fetchCalendarData() }
         <!-- グリッドフッター -->
         <div class="grid-footer-info">
           <el-icon style="margin-right: 4px;"><InfoFilled /></el-icon>
-          <span>空室（緑色）のセルをクリックすると入居登録ダイアログが開きます</span>
+          <span v-if="isDormitoryDisabled">この寮は現在使用不可です</span>
+          <span v-else>緑色＝完全空室、黄色＝空き枠あり。グレー＝使用不可。空き枠クリックで入居登録ダイアログが開きます</span>
         </div>
       </div>
     </el-card>
@@ -325,15 +455,34 @@ watch(currentMonth, () => { if (selectedDormitoryId.value) fetchCalendarData() }
         <div class="tooltip-header">
           <strong>{{ tooltipData.roomNumber }}号室</strong>
           <el-tag
-            :type="tooltipData.status === 'VACANT' ? 'success' : tooltipData.status === 'OCCUPIED' ? 'danger' : tooltipData.status === 'CHECKIN' ? 'warning' : 'info'"
+            :type="getTooltipStatusType()"
             size="small"
             effect="dark"
           >
-            {{ getStatusLabel(tooltipData.status) }}
+            {{ getTooltipStatusLabel() }}
           </el-tag>
         </div>
         <div class="tooltip-body">
-          {{ tooltipData.day }}日 - {{ getStatusLabel(tooltipData.status) }}
+          {{ tooltipData.day }}日 - {{ getTooltipStatusLabel() }}
+          <span v-if="tooltipData.capacity > 1 || tooltipData.occupancy > 0">
+            （{{ tooltipData.occupancy }} / {{ tooltipData.capacity }}名）
+          </span>
+        </div>
+        <div v-if="tooltipData.occupants && tooltipData.occupants.length > 0" class="tooltip-occupants">
+          <div v-for="(occ, idx) in tooltipData.occupants" :key="idx" class="tooltip-occupant-row">
+            <span class="occupant-idx">{{ idx + 1 }}.</span>
+            <span>{{ occ.empName }}</span>
+            <span class="occupant-no">（{{ occ.empNo }}）</span>
+            <el-tag
+              :type="occ.active ? 'danger' : 'info'"
+              size="small"
+              effect="plain"
+              class="occupant-status-tag"
+            >
+              {{ occ.active ? '入居中' : '退居済み' }}
+            </el-tag>
+
+          </div>
         </div>
       </div>
     </el-card>
@@ -420,10 +569,11 @@ watch(currentMonth, () => { if (selectedDormitoryId.value) fetchCalendarData() }
   border: 1px solid rgba(0,0,0,0.08);
 }
 
-.dot-vacant { background: #67c23a; }
-.dot-occupied { background: #f56c6c; }
-.dot-checkin { background: #e6a23c; }
-.dot-checkout { background: #909399; }
+.dot-vacant-full { background: #a5d6a7; }
+.dot-vacant-partial { background: #fff9c4; }
+.dot-occupied { background: #ef9a9a; }
+.dot-checkin { background: #ff9800; }
+.dot-checkout { background: #9c27b0; }
 
 .month-nav {
   display: flex;
@@ -513,11 +663,15 @@ watch(currentMonth, () => { if (selectedDormitoryId.value) fetchCalendarData() }
   justify-content: center;
 }
 
+.day-past {
+  opacity: 0.5;
+}
+
 /* 行ラベル */
 .grid-row-label {
   padding: 6px 8px;
   background: #fafafa;
-  border-bottom: 1px solid #ebeef5;
+  border-bottom: 2px solid #c0c4cc;
   border-right: 2px solid #e4e7ed;
   display: flex;
   flex-direction: column;
@@ -528,6 +682,15 @@ watch(currentMonth, () => { if (selectedDormitoryId.value) fetchCalendarData() }
   left: 0;
   z-index: 1;
   min-height: 44px;
+}
+
+/* 部屋行を交互に色分け */
+.grid-row-label:nth-of-type(odd) {
+  background: #f5f7fa;
+}
+
+.grid-row-label:nth-of-type(even) {
+  background: #fafafa;
 }
 
 .room-number {
@@ -544,62 +707,142 @@ watch(currentMonth, () => { if (selectedDormitoryId.value) fetchCalendarData() }
 /* セル */
 .grid-cell {
   min-height: 44px;
-  padding: 2px;
+  padding: 0;
   border-right: 1px solid #ebeef5;
-  border-bottom: 1px solid #ebeef5;
+  border-bottom: 2px solid #c0c4cc;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
   transition: background 0.15s, box-shadow 0.15s;
   position: relative;
+  overflow: hidden;
 }
 
 .grid-cell:last-child {
   border-right: none;
 }
 
-.cell-status-label {
-  font-size: 10px;
-  font-weight: 500;
-  white-space: nowrap;
+/* ===== サブスロット（定員分割） ===== */
+.cell-slot {
+  flex: 1;
+  min-height: 20px;
+  border-bottom: 1px solid rgba(255,255,255,0.6);
+  transition: background 0.15s;
+  cursor: default;
 }
 
-/* 状態別カラー */
-.cell-vacant {
-  background: #e8f5e9;
-  color: #2e7d32;
+.cell-slot:last-child {
+  border-bottom: none;
+}
+
+/* 完全空室（誰も入居していない） */
+.slot-vacant-full {
+  background: #a5d6a7;
   cursor: pointer;
 }
 
-.cell-vacant:hover {
-  background: #c8e6c9;
-  box-shadow: inset 0 0 0 2px #67c23a;
+.slot-vacant-full:hover {
+  background: #81c784;
+  box-shadow: inset 0 0 0 1px #388e3c;
 }
 
-.cell-occupied {
-  background: #ffebee;
-  color: #c62828;
-  cursor: default;
+/* 定員未満の空き枠（一部入居中だが空きあり） */
+.slot-vacant-partial {
+  background: #fff9c4;
+  cursor: pointer;
+}
+
+.slot-vacant-partial:hover {
+  background: #fff176;
+  box-shadow: inset 0 0 0 1px #fbc02d;
+}
+
+.slot-occupied {
+  background: #ef9a9a;
+}
+
+.slot-checkin {
+  background: #ff9800;
+}
+
+.slot-checkout {
+  background: #9c27b0;
+}
+
+.slot-disabled {
+  background: #e0e0e0;
+  cursor: not-allowed;
 }
 
 .cell-checkin {
-  background: #fff8e1;
-  color: #f57f17;
-  cursor: default;
+  background: rgba(255, 152, 0, 0.3);
 }
 
 .cell-checkout {
-  background: #f3e5f5;
-  color: #7b1fa2;
-  cursor: default;
+  background: rgba(156, 39, 176, 0.3);
+}
+
+/* ===== 寮使用不可 ===== */
+.cell-disabled {
+  background: #f5f5f5;
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.cell-disabled .cell-slot {
+  background: #e0e0e0;
+  cursor: not-allowed;
+}
+
+/* ===== 部屋使用不可 ===== */
+.cell-room-disabled {
+  background: #f5f5f5;
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.cell-room-disabled .cell-slot {
+  background: #e0e0e0;
+  cursor: not-allowed;
 }
 
 .cell-weekend {
-  background: rgba(0,0,0,0.02);
+  /* 週末の背景色はサブスロットに影響させない */
 }
 
 .cell-today {
   box-shadow: inset 0 0 0 2px #409eff;
+  z-index: 1;
+}
+
+/* ===== 過去日 ===== */
+/* 過去日セル：見た目はそのまま、操作のみ無効化 */
+.cell-past {
+  /* opacity なし → 入居中/退去済み情報を元の色で表示 */
+}
+
+/* 過去日の全スロット共通：クリック不可 */
+.slot-no-interact {
+  cursor: not-allowed !important;
+}
+
+/* 過去日の空きスロット（緑）→ ホバー効果を無効化 */
+.cell-past .slot-vacant-full:hover {
+  background: #a5d6a7;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* 過去日の空きスロット（黄）→ ホバー効果を無効化 */
+.cell-past .slot-vacant-partial:hover {
+  background: #fff9c4;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* 入居履歴がない過去日の完全空室 → グレー */
+.slot-vacant-past {
+  background: #cfd8dc;
+  cursor: not-allowed;
 }
 
 /* ===== ツールチップ ===== */
@@ -625,6 +868,36 @@ watch(currentMonth, () => { if (selectedDormitoryId.value) fetchCalendarData() }
   font-size: 12px;
   color: #909399;
   padding-left: 2px;
+}
+
+.tooltip-occupants {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed #e4e7ed;
+}
+
+.tooltip-occupant-row {
+  font-size: 12px;
+  color: #606266;
+  line-height: 1.6;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.occupant-idx {
+  color: #909399;
+  min-width: 16px;
+}
+
+.occupant-no {
+  color: #909399;
+  font-size: 11px;
+}
+
+.occupant-status-tag {
+  margin-left: auto;
+  font-size: 10px;
 }
 
 /* ===== フッター情報 ===== */

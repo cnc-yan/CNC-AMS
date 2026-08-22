@@ -53,6 +53,11 @@ public interface RoomMapper {
                           @Param("gender") String gender);
 
     /**
+     * 全室数（運用中寮のみ）
+     */
+    Long countAllRooms();
+
+    /**
      * 新規作成
      */
     int insert(Room room);

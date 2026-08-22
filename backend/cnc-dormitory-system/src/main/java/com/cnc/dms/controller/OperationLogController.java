@@ -7,11 +7,13 @@ import com.cnc.dms.entity.OperationLog;
 import com.cnc.dms.service.OperationLogService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 操作ログ管理 Controller（参照専用）
+ * 操作ログ管理 Controller
  */
 @RestController
 @RequestMapping("/api/operation-logs")
@@ -51,6 +53,24 @@ public class OperationLogController {
             return Result.success(page);
         } catch (Exception e) {
             return Result.fail("検索失敗", e.getMessage());
+        }
+    }
+
+    /**
+     * 操作ログを登録
+     */
+    @PostMapping
+    public Result<Void> createLog(@RequestBody OperationLog operationLog) {
+        try {
+            int rows = operationLogService.createLog(operationLog);
+            if (rows > 0) {
+                return Result.success(null, "操作ログを登録しました");
+            }
+            return Result.fail("操作ログの登録に失敗しました");
+        } catch (IllegalArgumentException e) {
+            return Result.fail("パラメータエラー", e.getMessage());
+        } catch (Exception e) {
+            return Result.fail("登録失敗", e.getMessage());
         }
     }
 }

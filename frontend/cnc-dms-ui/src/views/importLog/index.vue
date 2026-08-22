@@ -80,7 +80,23 @@ async function handleUpload() {
       authStore.userid || authStore.username || 'system',
     )
     if (res && res.success) {
-      ElMessage.success('インポート処理が完了しました')
+      const body = res.body || {}
+      const importStatus = body.importStatus
+      const successCount = body.successCount || 0
+      const errorCount = body.errorCount || 0
+      const totalCount = body.totalCount || 0
+
+      if (importStatus === 1) {
+        ElMessage.success(`インポート成功: ${successCount}件 / ${totalCount}件`)
+      } else if (importStatus === 2) {
+        ElMessage.warning(`一部失敗: 成功 ${successCount}件 / 失敗 ${errorCount}件 (合計 ${totalCount}件)`)
+      } else if (importStatus === 3) {
+        const errorMessages = body.errorMessages || []
+        const errorDetail = errorMessages.length > 0 ? errorMessages.slice(0, 3).join('; ') : '詳細なし'
+        ElMessage.error(`インポート失敗: ${errorCount}件のエラー - ${errorDetail}${errorMessages.length > 3 ? '...' : ''}`)
+      } else {
+        ElMessage.info('インポート処理が完了しました')
+      }
       uploadDialogVisible.value = false
       fetchList()
     } else {

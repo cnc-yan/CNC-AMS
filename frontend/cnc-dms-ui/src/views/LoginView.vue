@@ -18,8 +18,8 @@ const form = reactive({
 })
 
 const rules = {
-  username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
-  password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
+  username: [{ required: true, message: 'ユーザーID', trigger: 'blur' }],
+  password: [{ required: true, message: 'パスワード', trigger: 'blur' }],
 }
 
 async function handleLogin() {
@@ -30,13 +30,13 @@ async function handleLogin() {
   try {
     const ok = await authStore.login(form.username, form.password)
     if (ok) {
-      ElMessage.success('登录成功')
+      ElMessage.success('ログイン成功')
       router.push('/home')
     } else {
-      ElMessage.error('用户名或密码错误')
+      ElMessage.error('ユーザーIDまたはパスワードが正しく入力されません')
     }
   } catch {
-    ElMessage.error('登录失败，请稍后重试')
+    ElMessage.error('ログイン失敗')
   } finally {
     loading.value = false
   }
@@ -84,7 +84,7 @@ async function handleLogin() {
             style="width: 100%"
             @click="handleLogin"
           >
-            登 录
+            ログイン
           </el-button>
         </el-form-item>
       </el-form>

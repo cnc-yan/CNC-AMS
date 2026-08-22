@@ -7,6 +7,8 @@ import com.cnc.dms.dto.RoomQueryRequest;
 import com.cnc.dms.dto.RoomUpdateRequest;
 import com.cnc.dms.entity.Room;
 import com.cnc.dms.service.RoomService;
+import com.cnc.dms.util.OperationLogHelper;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -26,9 +28,11 @@ import java.util.List;
 public class RoomController {
 
     private final RoomService roomService;
+    private final OperationLogHelper logHelper;
 
-    public RoomController(RoomService roomService) {
+    public RoomController(RoomService roomService, OperationLogHelper logHelper) {
         this.roomService = roomService;
+        this.logHelper = logHelper;
     }
 
     /**
@@ -81,16 +85,22 @@ public class RoomController {
      * 新規作成
      */
     @PostMapping("")
-    public Result<String> create(@RequestBody RoomCreateRequest request) {
+    public Result<String> create(@RequestBody RoomCreateRequest request, HttpServletRequest httpRequest) {
         try {
             int rows = roomService.createRoom(request);
             if (rows > 0) {
+                logHelper.recordSuccess("CREATE", "ROOM", null,
+                        "部屋作成: " + request.getRoomNumber(), null, httpRequest);
                 return Result.success("成功", "部屋作成成功");
             }
             return Result.fail("部屋作成失敗");
         } catch (IllegalArgumentException e) {
+            logHelper.recordFailure("CREATE", "ROOM", null,
+                    "部屋作成失敗: " + e.getMessage(), null, httpRequest);
             return Result.fail("パラメータエラー", e.getMessage());
         } catch (RuntimeException e) {
+            logHelper.recordFailure("CREATE", "ROOM", null,
+                    "部屋作成失敗: " + e.getMessage(), null, httpRequest);
             return Result.fail("作成失敗", e.getMessage());
         } catch (Exception e) {
             return Result.fail("作成失敗", e.getMessage());
@@ -101,16 +111,25 @@ public class RoomController {
      * 更新
      */
     @PutMapping("/update")
-    public Result<String> update(@RequestBody RoomUpdateRequest request) {
+    public Result<String> update(@RequestBody RoomUpdateRequest request, HttpServletRequest httpRequest) {
         try {
             int rows = roomService.updateRoom(request);
             if (rows > 0) {
+                logHelper.recordSuccess("UPDATE", "ROOM",
+                        request.getId() != null ? request.getId().toString() : null,
+                        "部屋更新: " + request.getRoomNumber(), null, httpRequest);
                 return Result.success("成功", "部屋更新成功");
             }
             return Result.fail("部屋更新失敗");
         } catch (IllegalArgumentException e) {
+            logHelper.recordFailure("UPDATE", "ROOM",
+                    request.getId() != null ? request.getId().toString() : null,
+                    "部屋更新失敗: " + e.getMessage(), null, httpRequest);
             return Result.fail("パラメータエラー", e.getMessage());
         } catch (RuntimeException e) {
+            logHelper.recordFailure("UPDATE", "ROOM",
+                    request.getId() != null ? request.getId().toString() : null,
+                    "部屋更新失敗: " + e.getMessage(), null, httpRequest);
             return Result.fail("更新失敗", e.getMessage());
         } catch (Exception e) {
             return Result.fail("更新失敗", e.getMessage());
@@ -121,16 +140,22 @@ public class RoomController {
      * 削除
      */
     @DeleteMapping("/{id}")
-    public Result<String> delete(@PathVariable Long id) {
+    public Result<String> delete(@PathVariable Long id, HttpServletRequest httpRequest) {
         try {
             int rows = roomService.deleteRoom(id);
             if (rows > 0) {
+                logHelper.recordSuccess("DELETE", "ROOM", id.toString(),
+                        "部屋削除: id=" + id, null, httpRequest);
                 return Result.success("成功", "部屋削除成功");
             }
             return Result.fail("部屋削除失敗");
         } catch (IllegalArgumentException e) {
+            logHelper.recordFailure("DELETE", "ROOM", id.toString(),
+                    "部屋削除失敗: " + e.getMessage(), null, httpRequest);
             return Result.fail("パラメータエラー", e.getMessage());
         } catch (RuntimeException e) {
+            logHelper.recordFailure("DELETE", "ROOM", id.toString(),
+                    "部屋削除失敗: " + e.getMessage(), null, httpRequest);
             return Result.fail("削除失敗", e.getMessage());
         } catch (Exception e) {
             return Result.fail("削除失敗", e.getMessage());

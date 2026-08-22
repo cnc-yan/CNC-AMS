@@ -36,23 +36,22 @@ public class ReportServiceImpl implements ReportService {
 
     @Override
     public SummaryReportResponse getSummary() {
-        // 総寮数
+        // 総寮数（運用中のみ）
         Long totalDormitories = dormitoryMapper.countTotal();
 
-        // 総部屋数
-        List<Room> allRooms = roomMapper.findAll(null, null, null, null, null);
-        Long totalRooms = (long) allRooms.size();
+        // 総部屋数（運用中寮の部屋のみ）
+        Long totalRooms = roomMapper.countAllRooms();
 
-        // 空室数（status=1 かつ currentOccupancy < capacity）
+        // 空室数（運用中寮の空室のみ：status=1 かつ currentOccupancy < capacity）
         Long vacantRooms = roomMapper.countVacantRooms(null, null);
 
-        // 現在入居者数
+        // 現在入居者数（is_active=1）
         Long currentResidents = residentRecordMapper.countActive();
 
         // 全入居履歴件数
         Long totalResidentRecords = residentRecordMapper.countTotalRecords();
 
-        // 未入居社員数
+        // 未入居社員数（在職中かつ有効な入居履歴なし）
         Long employeesWithoutResident = residentRecordMapper.countEmployeesWithoutResident();
 
         return SummaryReportResponse.builder()
@@ -89,16 +88,9 @@ public class ReportServiceImpl implements ReportService {
                     .filter(r -> r.getStatus() != null && r.getStatus() == 1)
                     .count();
 
-            // 定員ベースの稼働率: 全室の定員合計に対する現在入居者数の割合
-            int totalCapacity = rooms.stream()
-                    .mapToInt(r -> r.getCapacity() != null ? r.getCapacity() : 0)
-                    .sum();
-            int totalOccupancy = rooms.stream()
-                    .mapToInt(r -> r.getCurrentOccupancy() != null ? r.getCurrentOccupancy() : 0)
-                    .sum();
-
-            double occupancyRate = totalCapacity > 0
-                    ? Math.round((double) totalOccupancy / totalCapacity * 100.0 * 10.0) / 10.0
+            // 部屋数ベースの稼働率: 総部屋数に対する入居中部屋数の割合
+            double occupancyRate = totalRooms > 0
+                    ? Math.round((double) occupiedRooms / totalRooms * 100.0 * 10.0) / 10.0
                     : 0.0;
 
             reportList.add(OccupancyReportResponse.builder()
@@ -108,8 +100,6 @@ public class ReportServiceImpl implements ReportService {
                     .totalRooms(totalRooms)
                     .occupiedRooms(occupiedRooms)
                     .vacantRooms(vacantRoomsCount)
-                    .totalCapacity(totalCapacity)
-                    .totalOccupancy(totalOccupancy)
                     .occupancyRate(occupancyRate)
                     .build());
         }

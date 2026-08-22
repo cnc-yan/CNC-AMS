@@ -96,7 +96,7 @@ async function fetchDepartmentOptions() {
 }
 
 const rules = {
-  empNo: [{ required: true, message: '工番を入力してください', trigger: 'blur' }],
+  empNo: [{ required: true, message: '社員番号を入力してください', trigger: 'blur' }],
   empName: [{ required: true, message: '社員名を入力してください', trigger: 'blur' }],
 }
 
@@ -286,7 +286,7 @@ onMounted(() => {
 
       <div class="search-area">
         <el-form :model="searchForm" inline>
-          <el-form-item label="工番">
+          <el-form-item label="社員番号">
             <el-input v-model="searchForm.empNo" placeholder="部分一致" clearable @keyup.enter="handleSearch" />
           </el-form-item>
           <el-form-item label="社員名">
@@ -316,14 +316,6 @@ onMounted(() => {
         @selection-change="handleSelectionChange" @row-dblclick="handleRowClick"
       >
         <el-table-column type="selection" width="50" />
-        <el-table-column label="工番" width="140" prop="empNo" />
-        <el-table-column label="社員名" min-width="150" prop="empName" />
-        <el-table-column label="性別" width="70" align="center">
-          <template #default="{ row }">
-            {{ toGenderDisplay(row.gender) }}
-          </template>
-        </el-table-column>
-        <el-table-column label="所属部門" min-width="130" prop="deptName" show-overflow-tooltip />
         <el-table-column label="状態" width="80" align="center">
           <template #default="{ row }">
             <el-tag :type="statusTypeMap[row.empStatus] || 'info'" size="small">
@@ -331,6 +323,14 @@ onMounted(() => {
             </el-tag>
           </template>
         </el-table-column>
+        <el-table-column label="社員番号" width="140" prop="empNo" />
+        <el-table-column label="社員名" min-width="150" prop="empName" />
+        <el-table-column label="性別" width="70" align="center">
+          <template #default="{ row }">
+            {{ toGenderDisplay(row.gender) }}
+          </template>
+        </el-table-column>
+        <el-table-column label="所属部門" min-width="130" prop="deptName" show-overflow-tooltip />
         <el-table-column label="電話番号" width="140" prop="phone" />
         <el-table-column label="操作" width="160" fixed="right">
           <template #default="{ row }">
@@ -351,7 +351,7 @@ onMounted(() => {
 
     <el-dialog v-model="dialogVisible" :title="dialogTitle" width="600px" :close-on-click-modal="false" @close="resetForm">
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px" status-icon>
-        <el-form-item label="工番" prop="empNo">
+        <el-form-item label="社員番号" prop="empNo">
           <el-input v-model="form.empNo" :disabled="isEdit" placeholder="例: EMP-00001" maxlength="20" />
         </el-form-item>
         <el-form-item label="社員名" prop="empName">

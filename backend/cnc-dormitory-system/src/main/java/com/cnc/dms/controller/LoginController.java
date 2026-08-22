@@ -4,6 +4,8 @@ import com.cnc.dms.dto.LoginRequest;
 import com.cnc.dms.dto.LoginResponse;
 import com.cnc.dms.dto.Result;
 import com.cnc.dms.service.UserService;
+import com.cnc.dms.util.OperationLogHelper;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,35 +27,39 @@ import java.util.Map;
 public class LoginController {
 
     private final UserService userService;
+    private final OperationLogHelper logHelper;
 
     /**
-     * Constructs a new LoginController with the specified UserService.
-     * <p>
-     * Uses constructor-based dependency injection for the UserService.
-     * </p>
+     * Constructs a new LoginController with the specified services.
      *
      * @param userService the service responsible for user authentication and management
+     * @param logHelper   the helper for operation log recording
      */
-    public LoginController(UserService userService) {
+    public LoginController(UserService userService, OperationLogHelper logHelper) {
         this.userService = userService;
+        this.logHelper = logHelper;
     }
 
     /**
      * Authenticates a user based on the provided login credentials.
-     * <p>
-     * This endpoint accepts a POST request with a JSON body containing
-     * the username and password. It delegates the authentication logic
-     * to the {@link UserService#login(LoginRequest)} method and returns
-     * the authentication result wrapped in a unified {@link Result} envelope.
-     * </p>
+     * Records an operation log entry for every login attempt.
      *
-     * @param request the login request containing username and password
-     *                (must not be null)
+     * @param request the login request containing username and password (must not be null)
+     * @param httpRequest the HTTP servlet request to retrieve client IP
      * @return a {@link Result} containing the {@link LoginResponse}
      */
     @PostMapping("/login")
-    public Result<LoginResponse> login(@RequestBody LoginRequest request) {
+    public Result<LoginResponse> login(@RequestBody LoginRequest request, HttpServletRequest httpRequest) {
         LoginResponse response = userService.login(request);
+
+        // 操作ログを記録
+        logHelper.record(
+                "LOGIN", "USER", request.getUserid(),
+                response.isSuccess() ? "ログイン成功" : "ログイン失敗: " + response.getMessage(),
+                response.isSuccess() ? 1 : 0,
+                request.getUserid(),
+                httpRequest);
+
         if (response.isSuccess()) {
             return Result.success(response);
         }
@@ -77,11 +83,14 @@ public class LoginController {
         }
 
         // 获取用户名（通常是userid）
-        String username = authentication.getName();
+        String userId = authentication.getName(); // ユーザーID（ログインID）
+        String userName = userService.getUserNameByUserId(userId); // 表示名（氏名）を取得
 
         // 构建返回数据
         Map<String, Object> data = new HashMap<>();
-        data.put("username", username);
+        data.put("username", userId);       // ユーザーID（必要なら）
+        data.put("userName", userName);     // ★ 表示したいユーザー名（氏名）
+        data.put("userid", userId);         // フロントエンドが userid を期待している場合
         return Result.success(data);
     }
 }

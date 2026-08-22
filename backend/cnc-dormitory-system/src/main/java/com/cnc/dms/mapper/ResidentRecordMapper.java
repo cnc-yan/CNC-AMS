@@ -47,12 +47,29 @@ public interface ResidentRecordMapper {
                                                      @Param("endDate") LocalDate endDate);
 
     /**
+     * 指定された寮・日付範囲の全入居履歴を取得（退寮済み含む、カレンダー表示用）
+     */
+    List<ResidentRecord> findByDormitoryAndDateRangeAll(@Param("dormitoryId") Long dormitoryId,
+                                                        @Param("startDate") LocalDate startDate,
+                                                        @Param("endDate") LocalDate endDate);
+
+    /**
      * 部屋の重複入居チェック
      * 指定期間と重複するレコードを検索
      */
     List<ResidentRecord> findOverlapRecords(@Param("roomId") Long roomId,
                                              @Param("checkinDate") LocalDate checkinDate,
                                              @Param("checkoutDate") LocalDate checkoutDate);
+
+    /**
+     * 指定された寮に所属する全入居履歴を取得（入退居状態・日付範囲フィルタなし、寮費計算用）
+     */
+    List<ResidentRecord> findAllByDormitoryId(@Param("dormitoryId") Long dormitoryId);
+
+    /**
+     * 全入居履歴を取得（入退居状態フィルタなし、寮費計算用）
+     */
+    List<ResidentRecord> findAllForBilling();
 
     /**
      * 新規作成

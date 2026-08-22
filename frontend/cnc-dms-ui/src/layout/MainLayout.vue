@@ -39,13 +39,14 @@ const menuItems = [
     ],
   },
   {
-    title: '入居管理',
+    title: '寮管理',
     index: 'resident',
     icon: 'UserFilled',
     children: [
-      { title: '入居履歴', index: '/resident/records' },
+      { title: '入居・退居', index: '/resident/records' },
       { title: '寮利用状況確認', index: '/resident/calendar' },
-
+      { title: '責任者設定', index: '/resident/manager' },
+      { title: '寮費一覧', index: '/resident/billing' },
     ],
   },
   {
@@ -57,6 +58,11 @@ const menuItems = [
     title: 'Excelインポート',
     index: '/import',
     icon: 'Upload',
+  },
+  {
+    title: 'CSV出力',
+    index: '/export',
+    icon: 'Download',
   },
 ]
 

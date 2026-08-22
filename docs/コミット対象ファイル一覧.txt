@@ -1,0 +1,305 @@
+CNC-DMS コミット対象ファイル一覧（バックエンド / フロントエンド）
+=====================================================================
+生成日: 2026-08-22
+対象: backend/ と frontend/ のソースコード（Git でコミット対象となるファイル）
+ファイル数: 207 ファイル（backend: 144 / frontend: 63）
+
+【注意事項】
+1. コミットで削除されるファイル（リポジトリから除去されるもの）:
+   - backend/cnc-dormitory-system/src/main/java/com/cnc/dms/controller/dev/TestAuthController.java
+   - backend/cnc-dormitory-system/src/main/java/com/cnc/dms/controller/dev/TestJwtController.java
+     ※ 上記2ファイルは src/test/java/com/cnc/dms/controller/dev/ 配下へ移動済み（本ツリーに含む）
+   - docs/DD/CNC-DMS_DD.md
+
+2. コミット非推奨（本ツリーから除外。成果物・バックアップのため）:
+   - backend/cnc-dormitory-system.zip
+   - frontend/cnc-dms-ui/src/store/auth.js.bak
+
+3. .gitignore によりコミット対象外:
+   - backend: target/ 配下、.idea/、.vscode/
+   - frontend: node_modules/、dist/、.env / .env.dev / .env.development / .env.prd / .env.production / .env.qa
+     （.env.example のみコミット対象）
+
+=====================================================================
+TREE
+=====================================================================
+CNC-DMS
+|-- backend
+|   `-- cnc-dormitory-system
+|       |-- .mvn
+|       |   `-- wrapper
+|       |       `-- maven-wrapper.properties
+|       |-- src
+|       |   |-- db
+|       |   |   `-- ddl
+|       |   |       |-- V001__create_tbl_user.sql
+|       |   |       |-- V002__create_tbl_department.sql
+|       |   |       |-- V003__create_tbl_employee.sql
+|       |   |       |-- V004__create_tbl_dormitory.sql
+|       |   |       |-- V005__create_tbl_resident_record.sql
+|       |   |       |-- V006__create_tbl_room.sql
+|       |   |       |-- V007__create_tbl_fixture.sql
+|       |   |       |-- V008__create_tbl_fixture_inventory.sql
+|       |   |       |-- V009__create_tbl_fixture_storage.sql
+|       |   |       |-- V010__create_tbl_billing.sql
+|       |   |       |-- V011__create_tbl_operation_log.sql
+|       |   |       |-- V012__create_tbl_import_log.sql
+|       |   |       |-- V013__create_mst_region.sql
+|       |   |       |-- V014__create_mst_system_config.sql
+|       |   |       |-- V015__create_tbl_dorm_manager.sql
+|       |   |       |-- V016__create_tbl_change_history.sql
+|       |   |       `-- V017__drop_fk_inventory_resident.sql
+|       |   |-- main
+|       |   |   |-- java
+|       |   |   |   `-- com
+|       |   |   |       `-- cnc
+|       |   |   |           `-- dms
+|       |   |   |               |-- config
+|       |   |   |               |   `-- SecurityConfig.java
+|       |   |   |               |-- controller
+|       |   |   |               |   |-- CalendarController.java
+|       |   |   |               |   |-- DepartmentController.java
+|       |   |   |               |   |-- DormitoryController.java
+|       |   |   |               |   |-- EmployeeController.java
+|       |   |   |               |   |-- ImportController.java
+|       |   |   |               |   |-- LoginController.java
+|       |   |   |               |   |-- ManagerController.java
+|       |   |   |               |   |-- OperationLogController.java
+|       |   |   |               |   |-- RentController.java
+|       |   |   |               |   |-- ReportController.java
+|       |   |   |               |   |-- ResidentRecordController.java
+|       |   |   |               |   |-- RoomController.java
+|       |   |   |               |   |-- UserController.java
+|       |   |   |               |   `-- VacancyController.java
+|       |   |   |               |-- dto
+|       |   |   |               |   |-- CalendarOccupancyResponse.java
+|       |   |   |               |   |-- DepartmentCreateRequest.java
+|       |   |   |               |   |-- DepartmentQueryRequest.java
+|       |   |   |               |   |-- DepartmentUpdateRequest.java
+|       |   |   |               |   |-- DormitoryCreateRequest.java
+|       |   |   |               |   |-- DormitoryQueryRequest.java
+|       |   |   |               |   |-- DormitoryUpdateRequest.java
+|       |   |   |               |   |-- EmployeeCreateRequest.java
+|       |   |   |               |   |-- EmployeeQueryRequest.java
+|       |   |   |               |   |-- EmployeeUpdateRequest.java
+|       |   |   |               |   |-- ExportQueryRequest.java
+|       |   |   |               |   |-- ExportResultResponse.java
+|       |   |   |               |   |-- ImportLogQueryRequest.java
+|       |   |   |               |   |-- ImportResultResponse.java
+|       |   |   |               |   |-- LoginRequest.java
+|       |   |   |               |   |-- LoginResponse.java
+|       |   |   |               |   |-- ManagerResponse.java
+|       |   |   |               |   |-- ManagerSetRequest.java
+|       |   |   |               |   |-- OccupancyReportResponse.java
+|       |   |   |               |   |-- OperationLogQueryRequest.java
+|       |   |   |               |   |-- PageResponse.java
+|       |   |   |               |   |-- RentCalculateRequest.java
+|       |   |   |               |   |-- RentCalculateResponse.java
+|       |   |   |               |   |-- ReportQueryRequest.java
+|       |   |   |               |   |-- Result.java
+|       |   |   |               |   |-- RoomCreateRequest.java
+|       |   |   |               |   |-- RoomQueryRequest.java
+|       |   |   |               |   |-- RoomUpdateRequest.java
+|       |   |   |               |   |-- SummaryReportResponse.java
+|       |   |   |               |   |-- VacancyQueryRequest.java
+|       |   |   |               |   `-- VacancyResponse.java
+|       |   |   |               |-- entity
+|       |   |   |               |   |-- Billing.java
+|       |   |   |               |   |-- Department.java
+|       |   |   |               |   |-- Dormitory.java
+|       |   |   |               |   |-- DormManager.java
+|       |   |   |               |   |-- Employee.java
+|       |   |   |               |   |-- ImportLog.java
+|       |   |   |               |   |-- OperationLog.java
+|       |   |   |               |   |-- ResidentRecord.java
+|       |   |   |               |   |-- Room.java
+|       |   |   |               |   `-- User.java
+|       |   |   |               |-- exception
+|       |   |   |               |   |-- BusinessException.java
+|       |   |   |               |   |-- GlobalExceptionHandler.java
+|       |   |   |               |   |-- OptimisticLockException.java
+|       |   |   |               |   `-- ResourceNotFoundException.java
+|       |   |   |               |-- mapper
+|       |   |   |               |   |-- BillingMapper.java
+|       |   |   |               |   |-- DepartmentMapper.java
+|       |   |   |               |   |-- DormitoryMapper.java
+|       |   |   |               |   |-- DormManagerMapper.java
+|       |   |   |               |   |-- EmployeeMapper.java
+|       |   |   |               |   |-- ImportLogMapper.java
+|       |   |   |               |   |-- OperationLogMapper.java
+|       |   |   |               |   |-- ResidentRecordMapper.java
+|       |   |   |               |   |-- RoomMapper.java
+|       |   |   |               |   `-- UserMapper.java
+|       |   |   |               |-- service
+|       |   |   |               |   |-- impl
+|       |   |   |               |   |   |-- BillingServiceImpl.java
+|       |   |   |               |   |   |-- CalendarServiceImpl.java
+|       |   |   |               |   |   |-- DepartmentServiceImpl.java
+|       |   |   |               |   |   |-- DormitoryServiceImpl.java
+|       |   |   |               |   |   |-- DormManagerServiceImpl.java
+|       |   |   |               |   |   |-- EmployeeServiceImpl.java
+|       |   |   |               |   |   |-- ExportServiceImpl.java
+|       |   |   |               |   |   |-- ImportServiceImpl.java
+|       |   |   |               |   |   |-- OperationLogServiceImpl.java
+|       |   |   |               |   |   |-- ReportServiceImpl.java
+|       |   |   |               |   |   |-- ResidentRecordServiceImpl.java
+|       |   |   |               |   |   |-- RoomServiceImpl.java
+|       |   |   |               |   |   |-- UserServiceImpl.java
+|       |   |   |               |   |   `-- VacancyServiceImpl.java
+|       |   |   |               |   |-- BillingService.java
+|       |   |   |               |   |-- CalendarService.java
+|       |   |   |               |   |-- DepartmentService.java
+|       |   |   |               |   |-- DormitoryService.java
+|       |   |   |               |   |-- DormManagerService.java
+|       |   |   |               |   |-- EmployeeService.java
+|       |   |   |               |   |-- ExportService.java
+|       |   |   |               |   |-- ImportService.java
+|       |   |   |               |   |-- OperationLogService.java
+|       |   |   |               |   |-- ReportService.java
+|       |   |   |               |   |-- ResidentRecordService.java
+|       |   |   |               |   |-- RoomService.java
+|       |   |   |               |   |-- UserService.java
+|       |   |   |               |   `-- VacancyService.java
+|       |   |   |               |-- util
+|       |   |   |               |   |-- JwtUtil.java
+|       |   |   |               |   `-- OperationLogHelper.java
+|       |   |   |               `-- CncDormitorySystemApplication.java
+|       |   |   `-- resources
+|       |   |       |-- mapper
+|       |   |       |   |-- BillingMapper.xml
+|       |   |       |   |-- DepartmentMapper.xml
+|       |   |       |   |-- DormitoryMapper.xml
+|       |   |       |   |-- DormManagerMapper.xml
+|       |   |       |   |-- EmployeeMapper.xml
+|       |   |       |   |-- ImportLogMapper.xml
+|       |   |       |   |-- OperationLogMapper.xml
+|       |   |       |   |-- ResidentRecordMapper.xml
+|       |   |       |   |-- RoomMapper.xml
+|       |   |       |   `-- UserMapper.xml
+|       |   |       |-- application.yaml
+|       |   |       |-- application-dev.yaml
+|       |   |       `-- application-prd.yaml
+|       |   `-- test
+|       |       |-- java
+|       |       |   `-- com
+|       |       |       `-- cnc
+|       |       |           `-- dms
+|       |       |               |-- controller
+|       |       |               |   `-- dev
+|       |       |               |       |-- TestAuthController.java
+|       |       |               |       `-- TestJwtController.java
+|       |       |               |-- DepartmentCrudTests.java
+|       |       |               |-- DormitoryCrudTests.java
+|       |       |               |-- EmployeeCrudTests.java
+|       |       |               |-- ResidentRecordCrudTests.java
+|       |       |               `-- RoomCrudTests.java
+|       |       `-- resources
+|       |           |-- db
+|       |           |   `-- schema.sql
+|       |           `-- application.yaml
+|       |-- HELP.md
+|       |-- kill-8080.bat
+|       `-- pom.xml
+`-- frontend
+    `-- cnc-dms-ui
+        |-- agent
+        |   |-- AGENT_User_List.md
+        |   |-- login.md
+        |   `-- SKILL_User_List.md
+        |-- public
+        |   |-- favicon.svg
+        |   `-- icons.svg
+        |-- src
+        |   |-- api
+        |   |   |-- calendar
+        |   |   |   `-- index.js
+        |   |   |-- department
+        |   |   |   `-- index.js
+        |   |   |-- dormitory
+        |   |   |   `-- index.js
+        |   |   |-- employee
+        |   |   |   `-- index.js
+        |   |   |-- export
+        |   |   |   `-- index.js
+        |   |   |-- importLog
+        |   |   |   `-- index.js
+        |   |   |-- manager
+        |   |   |   `-- index.js
+        |   |   |-- operationLog
+        |   |   |   `-- index.js
+        |   |   |-- rent
+        |   |   |   `-- index.js
+        |   |   |-- report
+        |   |   |   `-- index.js
+        |   |   |-- residentRecord
+        |   |   |   `-- index.js
+        |   |   |-- room
+        |   |   |   `-- index.js
+        |   |   |-- user
+        |   |   |   `-- index.js
+        |   |   |-- auth.js
+        |   |   `-- client.js
+        |   |-- assets
+        |   |   |-- hero.png
+        |   |   |-- vite.svg
+        |   |   `-- vue.svg
+        |   |-- components
+        |   |   `-- HelloWorld.vue
+        |   |-- composables
+        |   |   `-- useMasterData.js
+        |   |-- layout
+        |   |   `-- MainLayout.vue
+        |   |-- router
+        |   |   `-- index.js
+        |   |-- store
+        |   |   `-- auth.js
+        |   |-- utils
+        |   |   `-- date.js
+        |   |-- views
+        |   |   |-- calendar
+        |   |   |   `-- index.vue
+        |   |   |-- department
+        |   |   |   |-- detail.vue
+        |   |   |   `-- index.vue
+        |   |   |-- dormitory
+        |   |   |   |-- detail.vue
+        |   |   |   `-- index.vue
+        |   |   |-- employee
+        |   |   |   |-- detail.vue
+        |   |   |   `-- index.vue
+        |   |   |-- export
+        |   |   |   `-- index.vue
+        |   |   |-- importLog
+        |   |   |   `-- index.vue
+        |   |   |-- manager
+        |   |   |   `-- index.vue
+        |   |   |-- operationLog
+        |   |   |   `-- index.vue
+        |   |   |-- rent
+        |   |   |   `-- index.vue
+        |   |   |-- report
+        |   |   |   `-- index.vue
+        |   |   |-- residentRecord
+        |   |   |   |-- detail.vue
+        |   |   |   `-- index.vue
+        |   |   |-- room
+        |   |   |   |-- detail.vue
+        |   |   |   `-- index.vue
+        |   |   |-- system
+        |   |   |   |-- user.vue
+        |   |   |   `-- userDetail.vue
+        |   |   |-- HomeView.vue
+        |   |   `-- LoginView.vue
+        |   |-- App.vue
+        |   |-- main.js
+        |   `-- style.css
+        |-- .env.example
+        |-- .gitignore
+        |-- ADAPTATION_SUMMARY.md
+        |-- DEBUGGING_GUIDE.md
+        |-- func_front.md
+        |-- index.html
+        |-- package.json
+        |-- package-lock.json
+        |-- README.md
+        `-- vite.config.js

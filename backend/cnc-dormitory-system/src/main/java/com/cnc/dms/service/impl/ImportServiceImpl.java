@@ -33,25 +33,29 @@ public class ImportServiceImpl implements ImportService {
     private final RoomMapper roomMapper;
     private final EmployeeMapper employeeMapper;
     private final ResidentRecordMapper residentRecordMapper;
+    private final DepartmentMapper departmentMapper;
 
     public ImportServiceImpl(ImportLogMapper importLogMapper,
                              DormitoryMapper dormitoryMapper,
                              RoomMapper roomMapper,
                              EmployeeMapper employeeMapper,
-                             ResidentRecordMapper residentRecordMapper) {
+                             ResidentRecordMapper residentRecordMapper,
+                             DepartmentMapper departmentMapper) {
         this.importLogMapper = importLogMapper;
         this.dormitoryMapper = dormitoryMapper;
         this.roomMapper = roomMapper;
         this.employeeMapper = employeeMapper;
         this.residentRecordMapper = residentRecordMapper;
+        this.departmentMapper = departmentMapper;
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public ImportResultResponse importExcel(MultipartFile file, String importType, String operatorId) {
         String fileName = file.getOriginalFilename();
         log.info("Excelインポート開始: fileName={}, importType={}, operatorId={}", fileName, importType, operatorId);
 
-        // インポートログを作成（トランザクション外）
+        // インポートログを作成
         ImportLog importLog = ImportLog.builder()
                 .fileName(fileName)
                 .importType(importType)
@@ -83,7 +87,7 @@ public class ImportServiceImpl implements ImportService {
                 throw new RuntimeException("ヘッダー行が見つかりません");
             }
 
-            // 実際のデータインポート処理（トランザクション内）
+            // 実際のデータインポート処理
             ImportResult result = doImport(sheet, importType, operatorId, errorMessages);
             successCount = result.successCount;
             totalCount = result.totalCount;
@@ -91,17 +95,18 @@ public class ImportServiceImpl implements ImportService {
         } catch (Exception e) {
             log.error("インポート処理エラー: {}", e.getMessage());
             errorMessages.add(e.getMessage());
+            // エラー時はトランザクションをロールバック
+            throw new RuntimeException("インポート処理に失敗しました: " + e.getMessage(), e);
         }
 
-        // インポートログを更新（トランザクション外）
+        // インポートログを更新
         return updateImportLog(importLog, fileName, importType, totalCount, successCount, errorMessages, operatorId);
     }
 
     /**
-     * 実際のデータインポート処理（トランザクション内）
+     * 実際のデータインポート処理（呼び出し元のトランザクションに参加）
      */
-    @Transactional(rollbackFor = Exception.class)
-    public ImportResult doImport(Sheet sheet, String importType, String operatorId, List<String> errorMessages) {
+    private ImportResult doImport(Sheet sheet, String importType, String operatorId, List<String> errorMessages) {
         int totalCount = Math.max(0, sheet.getPhysicalNumberOfRows() - 1);
         int successCount;
 
@@ -274,6 +279,7 @@ public class ImportServiceImpl implements ImportService {
 
     /**
      * 社員情報をインポート
+     * 列構成: 社員番号(0), 氏名(1), 所属部門コード(2), 性別(3), 国籍(4), 入社日(5), 電話番号(6), メールアドレス(7)
      */
     private int importEmployee(Sheet sheet, String operatorId, List<String> errors) {
         int success = 0;
@@ -283,10 +289,12 @@ public class ImportServiceImpl implements ImportService {
             try {
                 String empNo = getCellStringValue(row.getCell(0));
                 String empName = getCellStringValue(row.getCell(1));
-                String gender = getCellStringValue(row.getCell(2));
-                String nationality = getCellStringValue(row.getCell(3));
-                String phone = getCellStringValue(row.getCell(4));
-                String email = getCellStringValue(row.getCell(5));
+                String deptCode = getCellStringValue(row.getCell(2));
+                String gender = getCellStringValue(row.getCell(3));
+                String nationality = getCellStringValue(row.getCell(4));
+                LocalDate hireDate = getCellDateValue(row.getCell(5));
+                String phone = getCellStringValue(row.getCell(6));
+                String email = getCellStringValue(row.getCell(7));
 
                 if (empNo == null || empNo.isBlank()) {
                     errors.add("社員番号が空です (行" + (i + 1) + ")");
@@ -296,15 +304,31 @@ public class ImportServiceImpl implements ImportService {
                     errors.add("氏名が空です (行" + (i + 1) + ")");
                     continue;
                 }
+                if (hireDate == null) {
+                    errors.add("入社日が空です (行" + (i + 1) + ")");
+                    continue;
+                }
+
+                // 所属部門コードから部門IDを解決
+                Long deptId = null;
+                if (deptCode != null && !deptCode.isBlank()) {
+                    Department dept = departmentMapper.findByDeptCode(deptCode.trim());
+                    if (dept == null) {
+                        errors.add("所属部門コードが存在しません: " + deptCode + " (行" + (i + 1) + ")");
+                        continue;
+                    }
+                    deptId = dept.getId();
+                }
 
                 Employee emp = Employee.builder()
                         .empNo(empNo)
                         .empName(empName)
+                        .deptId(deptId)
                         .gender(gender != null ? gender : "MALE")
                         .nationality(nationality != null ? nationality : "日本")
+                        .hireDate(hireDate)
                         .phone(phone)
                         .email(email)
-                        .hireDate(LocalDate.now())
                         .empStatus(1)
                         .createBy(operatorId)
                         .build();

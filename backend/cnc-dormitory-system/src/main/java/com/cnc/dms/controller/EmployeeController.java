@@ -7,6 +7,8 @@ import com.cnc.dms.dto.PageResponse;
 import com.cnc.dms.dto.Result;
 import com.cnc.dms.entity.Employee;
 import com.cnc.dms.service.EmployeeService;
+import com.cnc.dms.util.OperationLogHelper;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,9 +29,11 @@ import java.time.LocalDate;
 public class EmployeeController {
 
     private final EmployeeService employeeService;
+    private final OperationLogHelper logHelper;
 
-    public EmployeeController(EmployeeService employeeService) {
+    public EmployeeController(EmployeeService employeeService, OperationLogHelper logHelper) {
         this.employeeService = employeeService;
+        this.logHelper = logHelper;
     }
 
     /**
@@ -67,16 +71,22 @@ public class EmployeeController {
      * 新規作成
      */
     @PostMapping("")
-    public Result<String> create(@RequestBody EmployeeCreateRequest request) {
+    public Result<String> create(@RequestBody EmployeeCreateRequest request, HttpServletRequest httpRequest) {
         try {
             int rows = employeeService.createEmployee(request);
             if (rows > 0) {
+                logHelper.recordSuccess("CREATE", "EMPLOYEE", null,
+                        "社員作成: " + request.getEmpName(), null, httpRequest);
                 return Result.success("成功", "社員作成成功");
             }
             return Result.fail("社員作成失敗");
         } catch (IllegalArgumentException e) {
+            logHelper.recordFailure("CREATE", "EMPLOYEE", null,
+                    "社員作成失敗: " + e.getMessage(), null, httpRequest);
             return Result.fail("パラメータエラー", e.getMessage());
         } catch (RuntimeException e) {
+            logHelper.recordFailure("CREATE", "EMPLOYEE", null,
+                    "社員作成失敗: " + e.getMessage(), null, httpRequest);
             return Result.fail("作成失敗", e.getMessage());
         } catch (Exception e) {
             return Result.fail("作成失敗", e.getMessage());
@@ -87,16 +97,25 @@ public class EmployeeController {
      * 更新
      */
     @PutMapping("/update")
-    public Result<String> update(@RequestBody EmployeeUpdateRequest request) {
+    public Result<String> update(@RequestBody EmployeeUpdateRequest request, HttpServletRequest httpRequest) {
         try {
             int rows = employeeService.updateEmployee(request);
             if (rows > 0) {
+                logHelper.recordSuccess("UPDATE", "EMPLOYEE",
+                        request.getId() != null ? request.getId().toString() : null,
+                        "社員更新: " + request.getEmpName(), null, httpRequest);
                 return Result.success("成功", "社員更新成功");
             }
             return Result.fail("社員更新失敗");
         } catch (IllegalArgumentException e) {
+            logHelper.recordFailure("UPDATE", "EMPLOYEE",
+                    request.getId() != null ? request.getId().toString() : null,
+                    "社員更新失敗: " + e.getMessage(), null, httpRequest);
             return Result.fail("パラメータエラー", e.getMessage());
         } catch (RuntimeException e) {
+            logHelper.recordFailure("UPDATE", "EMPLOYEE",
+                    request.getId() != null ? request.getId().toString() : null,
+                    "社員更新失敗: " + e.getMessage(), null, httpRequest);
             return Result.fail("更新失敗", e.getMessage());
         } catch (Exception e) {
             return Result.fail("更新失敗", e.getMessage());
@@ -107,16 +126,22 @@ public class EmployeeController {
      * 削除
      */
     @DeleteMapping("/{id}")
-    public Result<String> delete(@PathVariable Long id) {
+    public Result<String> delete(@PathVariable Long id, HttpServletRequest httpRequest) {
         try {
             int rows = employeeService.deleteEmployee(id);
             if (rows > 0) {
+                logHelper.recordSuccess("DELETE", "EMPLOYEE", id.toString(),
+                        "社員削除: id=" + id, null, httpRequest);
                 return Result.success("成功", "社員削除成功");
             }
             return Result.fail("社員削除失敗");
         } catch (IllegalArgumentException e) {
+            logHelper.recordFailure("DELETE", "EMPLOYEE", id.toString(),
+                    "社員削除失敗: " + e.getMessage(), null, httpRequest);
             return Result.fail("パラメータエラー", e.getMessage());
         } catch (RuntimeException e) {
+            logHelper.recordFailure("DELETE", "EMPLOYEE", id.toString(),
+                    "社員削除失敗: " + e.getMessage(), null, httpRequest);
             return Result.fail("削除失敗", e.getMessage());
         } catch (Exception e) {
             return Result.fail("削除失敗", e.getMessage());

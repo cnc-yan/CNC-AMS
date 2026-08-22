@@ -26,7 +26,18 @@ apiClient.interceptors.request.use(
 
 // ==================== 响应拦截：统一处理 401 / 403 ====================
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    // 后端统一返回 Result<T> 格式：{ code, message, data }
+    // 转换为前端期待的格式：{ success, message, body }
+    if (response.data && 'code' in response.data) {
+      response.data = {
+        success: response.data.code === 200,
+        message: response.data.message,
+        body: response.data.data,
+      }
+    }
+    return response
+  },
   (error) => {
     const status = error.response?.status
     const url = error.config?.url || ''

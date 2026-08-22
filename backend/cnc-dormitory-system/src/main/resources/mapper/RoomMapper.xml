@@ -10,7 +10,7 @@
         r.dormitory_id,
         r.room_number,
         r.capacity,
-        r.current_occupancy,
+        COALESCE(occ.occ_count, 0) AS currentOccupancy,
         r.daily_rate,
         r.room_type,
         r.ac_type,
@@ -29,6 +29,14 @@
     <sql id="joinTables">
         FROM tbl_room r
         LEFT JOIN tbl_dormitory d ON r.dormitory_id = d.id
+        LEFT JOIN (
+            SELECT room_id, COUNT(*) AS occ_count
+            FROM tbl_resident_record
+            WHERE is_active = 1
+              AND checkin_date &lt;= CURDATE()
+              AND (checkout_date IS NULL OR checkout_date &gt;= CURDATE())
+            GROUP BY room_id
+        ) occ ON r.id = occ.room_id
     </sql>
 
     <select id="findById" resultType="com.cnc.dms.entity.Room">
@@ -44,18 +52,27 @@
         ORDER BY r.room_number ASC
     </select>
 
-    <!-- 空き室検索（status=1(空室) かつ current_occupancy < capacity） -->
+    <!-- 空き室検索（status=1(空室) かつ 現在人数 < 定員）システム日付基準で動的計算 -->
     <select id="findVacantRooms" resultType="com.cnc.dms.entity.Room">
         SELECT r.id, r.dormitory_id, r.room_number, r.capacity,
-               r.current_occupancy, r.daily_rate,
+               COALESCE(occ.occ_count, 0) AS currentOccupancy,
+               r.daily_rate,
                r.room_type, r.ac_type, r.memo1, r.memo2, r.memo3,
                r.status,
                r.version, r.create_by, r.create_time, r.update_by, r.update_time,
                d.dorm_name, d.dorm_condition, d.region
         FROM tbl_room r
-        LEFT JOIN tbl_dormitory d ON r.dormitory_id = d.id
+        INNER JOIN tbl_dormitory d ON r.dormitory_id = d.id AND d.status = 1
+        LEFT JOIN (
+            SELECT room_id, COUNT(*) AS occ_count
+            FROM tbl_resident_record
+            WHERE is_active = 1
+              AND checkin_date &lt;= CURDATE()
+              AND (checkout_date IS NULL OR checkout_date &gt;= CURDATE())
+            GROUP BY room_id
+        ) occ ON r.id = occ.room_id
         WHERE r.status = 1
-          AND r.current_occupancy &lt; r.capacity
+          AND COALESCE(occ.occ_count, 0) &lt; r.capacity
         <if test="dormitoryId != null">
             AND r.dormitory_id = #{dormitoryId}
         </if>
@@ -71,15 +88,29 @@
     <select id="countVacantRooms" resultType="java.lang.Long">
         SELECT COUNT(*)
         FROM tbl_room r
-        LEFT JOIN tbl_dormitory d ON r.dormitory_id = d.id
+        INNER JOIN tbl_dormitory d ON r.dormitory_id = d.id AND d.status = 1
+        LEFT JOIN (
+            SELECT room_id, COUNT(*) AS occ_count
+            FROM tbl_resident_record
+            WHERE is_active = 1
+              AND checkin_date &lt;= CURDATE()
+              AND (checkout_date IS NULL OR checkout_date &gt;= CURDATE())
+            GROUP BY room_id
+        ) occ ON r.id = occ.room_id
         WHERE r.status = 1
-          AND r.current_occupancy &lt; r.capacity
+          AND COALESCE(occ.occ_count, 0) &lt; r.capacity
         <if test="dormitoryId != null">
             AND r.dormitory_id = #{dormitoryId}
         </if>
         <if test="gender != null and gender != 'ANY'">
             AND (d.dorm_condition = #{gender} OR d.dorm_condition = 'ANY')
         </if>
+    </select>
+
+    <select id="countAllRooms" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM tbl_room r
+        INNER JOIN tbl_dormitory d ON r.dormitory_id = d.id AND d.status = 1
     </select>
 
     <select id="findAll" resultType="com.cnc.dms.entity.Room">

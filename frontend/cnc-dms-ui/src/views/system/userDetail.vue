@@ -61,18 +61,18 @@ async function fetchDetail() {
       detail.updateBy = data.updateBy || data.update_by || '-'
       detail.updateTime = data.updateTime || data.update_time || '-'
     } else {
-      ElMessage.error(res?.message || '获取用户信息失败')
+      ElMessage.error(res?.message || 'ユーザー情報の取得に失敗しました')
     }
   } catch (err) {
     const status = err?.response?.status
-    const msg = err?.response?.data?.message || err?.message || '请求失败'
+    const msg = err?.response?.data?.message || err?.message || 'システムエラー'
 
     if (status === 403) {
       ElMessageBox.alert(
         msg,
-        '权限不足',
+        'アクセス権限がありません',
         {
-          confirmButtonText: '返回列表',
+          confirmButtonText: '戻る',
           type: 'warning',
           callback: () => router.push('/system/user'),
         },
@@ -80,7 +80,7 @@ async function fetchDetail() {
     } else {
       ElMessage.error(msg)
     }
-    console.error('获取用户详情失败:', err)
+    console.error('ユーザー詳細情報取得エラー:', err)
   } finally {
     loading.value = false
   }
@@ -103,15 +103,15 @@ function handleDelete() {
       try {
         const res = await deleteUser(userid)
         if (res && res.success) {
-          ElMessage.success('删除成功')
+          ElMessage.success('削除完了')
           router.push('/system/user')
         } else {
           ElMessage.error(res?.message || '删除失败')
         }
       } catch (err) {
-        const msg = err?.response?.data?.message || err?.message || '请求失败'
+        const msg = err?.response?.data?.message || err?.message || '削除リクエスト失敗'
         ElMessage.error(msg)
-        console.error('删除请求失败:', err)
+        console.error('削除エラー:', err)
       }
     })
     .catch(() => {})
@@ -145,17 +145,17 @@ async function handleEditSubmit() {
 
       const res = await updateUser(payload)
       if (res && res.success) {
-        ElMessage.success('更新成功')
+        ElMessage.success('更新完了')
         dialogVisible.value = false
         // 刷新详情
         fetchDetail()
       } else {
-        ElMessage.error(res?.message || '更新失败')
+        ElMessage.error(res?.message || '更新失敗')
       }
     } catch (err) {
-      const msg = err?.response?.data?.message || err?.message || '请求失败'
+      const msg = err?.response?.data?.message || err?.message || 'システムエラー'
       ElMessage.error(msg)
-      console.error('更新请求失败:', err)
+      console.error('更新エラー:', err)
     } finally {
       submitLoading.value = false
     }
@@ -181,38 +181,38 @@ onMounted(() => {
       <!-- 头部 -->
       <template #header>
         <div class="header-bar">
-          <span class="header-title">用户详情</span>
+          <span class="header-title">ユーザー詳細</span>
           <div class="header-actions">
-            <el-button @click="goBack">返回</el-button>
-            <el-button type="warning" @click="openEditDialog">编辑</el-button>
-            <el-button type="danger" @click="handleDelete">删除</el-button>
+            <el-button @click="goBack">戻る</el-button>
+            <el-button type="warning" @click="openEditDialog">編集</el-button>
+            <el-button type="danger" @click="handleDelete">削除</el-button>
           </div>
         </div>
       </template>
 
       <!-- 详情内容 -->
       <el-descriptions :column="2" border size="default">
-        <el-descriptions-item label="用户ID" :span="1">
+        <el-descriptions-item label="ユーザーID" :span="1">
           <strong>{{ detail.userid || '-' }}</strong>
         </el-descriptions-item>
-        <el-descriptions-item label="用户名" :span="1">
+        <el-descriptions-item label="ユーザー名" :span="1">
           {{ detail.user_name || '-' }}
         </el-descriptions-item>
         <el-descriptions-item label="启用状态" :span="1">
           <el-tag :type="detail.enabled ? 'success' : 'info'" size="small">
-            {{ detail.enabled ? '启用' : '禁用' }}
+            {{ detail.enabled ? '有効' : '無効' }}
           </el-tag>
         </el-descriptions-item>
-        <el-descriptions-item label="创建人" :span="1">
+        <el-descriptions-item label="作成者" :span="1">
           {{ detail.createBy }}
         </el-descriptions-item>
-        <el-descriptions-item label="创建时间" :span="1">
+        <el-descriptions-item label="作成日時" :span="1">
           {{ detail.createTime }}
         </el-descriptions-item>
-        <el-descriptions-item label="更新人" :span="1">
+        <el-descriptions-item label="更新者" :span="1">
           {{ detail.updateBy }}
         </el-descriptions-item>
-        <el-descriptions-item label="更新时间" :span="2">
+        <el-descriptions-item label="更新日時" :span="2">
           {{ detail.updateTime }}
         </el-descriptions-item>
       </el-descriptions>
@@ -221,7 +221,7 @@ onMounted(() => {
     <!-- 编辑弹窗 -->
     <el-dialog
       v-model="dialogVisible"
-      title="编辑用户"
+      title="ユーザー情報編集"
       width="520px"
       :close-on-click-modal="false"
       @close="resetEditForm"
@@ -234,31 +234,31 @@ onMounted(() => {
         size="default"
         status-icon
       >
-        <el-form-item label="用户ID" prop="userid">
+        <el-form-item label="ユーザーID" prop="userid">
           <el-input
             v-model="form.userid"
-            placeholder="请输入用户ID"
+            placeholder="ユーザーIDを入力してください。"
             disabled
             maxlength="50"
           />
         </el-form-item>
-        <el-form-item label="用户名" prop="user_name">
+        <el-form-item label="ユーザー名" prop="user_name">
           <el-input
             v-model="form.user_name"
-            placeholder="请输入用户名"
+            placeholder="ユーザー名を入力してください。"
             maxlength="50"
           />
         </el-form-item>
-        <el-form-item label="新密码">
+        <el-form-item label="新パスワード" prop="password">
           <el-input
             v-model="form.password"
             type="password"
-            placeholder="留空则不修改密码"
+            placeholder="新しいパスワードを入力してください（空欄の場合は変更されません）。"
             show-password
             maxlength="32"
           />
         </el-form-item>
-        <el-form-item label="启用">
+        <el-form-item label="有効状態" prop="enabled">
           <el-switch v-model="form.enabled" />
         </el-form-item>
       </el-form>

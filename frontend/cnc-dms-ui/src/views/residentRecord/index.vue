@@ -2,17 +2,18 @@
 import { ref, reactive, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getResidentRecordList, getResidentRecord, checkin, checkout, deleteResidentRecord, transferRoom, getLongTermUsageInfo } from '@/api/residentRecord'
-import { getEmployeeList } from '@/api/employee'
-import { getRoomList } from '@/api/room'
-import { getDormitoryList } from '@/api/dormitory'
+import { getResidentRecordList, checkin, checkout, deleteResidentRecord, transferRoom, getLongTermUsageInfo } from '@/api/residentRecord'
 import { useAuthStore } from '@/store/auth'
+import { useMasterData } from '@/composables/useMasterData'
+import { today } from '@/utils/date'
 
 const router = useRouter()
 const authStore = useAuthStore()
+const { employeeOptions, roomOptions, dormitoryOptions, fetchAllOptions } = useMasterData()
 
 const searchForm = reactive({
   employeeId: null,
+  dormitoryId: null,
   roomId: null,
   isActive: null,
 })
@@ -24,41 +25,22 @@ const pageSize = ref(10)
 const loading = ref(false)
 const selectedRows = ref([])
 
-// ==================== 選択肢データ ====================
-const employeeOptions = ref([])
-const roomOptions = ref([])
-const dormitoryOptions = ref([])
-
-async function fetchEmployeeOptions() {
-  try {
-    const res = await getEmployeeList({ pageNum: 1, pageSize: 999 })
-    if (res && res.success) {
-      employeeOptions.value = (res.body?.list || []).map(e => ({
-        value: e.id, label: `${e.empName}（${e.empNo}）`,
-      }))
-    }
-  } catch { /* ignore */ }
-}
-async function fetchRoomOptions() {
-  try {
-    const res = await getRoomList({ pageNum: 1, pageSize: 999 })
-    if (res && res.success) {
-      roomOptions.value = (res.body?.list || []).map(r => ({
-        value: r.id, label: `${r.dormName || ''} ${r.roomNumber}号室`.trim(),
-      }))
-    }
-  } catch { /* ignore */ }
-}
-async function fetchDormitoryOptions() {
-  try {
-    const res = await getDormitoryList({ pageNum: 1, pageSize: 999 })
-    if (res && res.success) {
-      dormitoryOptions.value = (res.body?.list || []).map(d => ({
-        value: d.id, label: d.dormName,
-      }))
-    }
-  } catch { /* ignore */ }
-}
+// ==================== 部屋選択肢フィルタリング（寮選択に連動） ====================
+const filteredCheckinRoomOptions = computed(() =>
+  checkinForm.dormitoryId
+    ? roomOptions.value.filter(r => r.dormitoryId === checkinForm.dormitoryId && r.status !== 0)
+    : []
+)
+const filteredSearchRoomOptions = computed(() =>
+  searchForm.dormitoryId
+    ? roomOptions.value.filter(r => r.dormitoryId === searchForm.dormitoryId)
+    : []
+)
+const filteredTransferRoomOptions = computed(() =>
+  transferForm.dormitoryId
+    ? roomOptions.value.filter(r => r.dormitoryId === transferForm.dormitoryId)
+    : []
+)
 
 // ==================== チェックインダイアログ ====================
 const checkinDialogVisible = ref(false)
@@ -66,6 +48,7 @@ const checkinFormRef = ref(null)
 const checkinLoading = ref(false)
 const checkinForm = reactive({
   employeeId: null,
+  dormitoryId: null,
   roomId: null,
   checkinDate: '',
   plannedCheckoutDate: '',
@@ -74,6 +57,7 @@ const checkinForm = reactive({
 
 const checkinRules = {
   employeeId: [{ required: true, message: '社員を選択してください', trigger: 'change' }],
+  dormitoryId: [{ required: true, message: '寮を選択してください', trigger: 'change' }],
   roomId: [{ required: true, message: '部屋を選択してください', trigger: 'change' }],
   checkinDate: [{ required: true, message: '入寮日を選択してください', trigger: 'change' }],
 }
@@ -110,7 +94,7 @@ async function fetchList() {
 
 function handleSearch() { pageNum.value = 1; fetchList() }
 function handleReset() {
-  searchForm.employeeId = null; searchForm.roomId = null; searchForm.isActive = null
+  searchForm.employeeId = null; searchForm.dormitoryId = null; searchForm.roomId = null; searchForm.isActive = null
   handleSearch()
 }
 function handleSizeChange(size) { pageSize.value = size; fetchList() }
@@ -120,8 +104,8 @@ function handleRowClick(row) { router.push(`/resident/records/${row.id}`) }
 
 // ==================== チェックイン ====================
 function openCheckinDialog() {
-  checkinForm.employeeId = null; checkinForm.roomId = null
-  checkinForm.checkinDate = ''; checkinForm.notes = ''
+  checkinForm.employeeId = null; checkinForm.dormitoryId = null; checkinForm.roomId = null
+  checkinForm.checkinDate = ''; checkinForm.plannedCheckoutDate = ''; checkinForm.notes = ''
   if (checkinFormRef.value) checkinFormRef.value.resetFields()
   checkinDialogVisible.value = true
 }
@@ -161,7 +145,7 @@ async function handleCheckin() {
 function openCheckoutDialog(row) {
   checkoutRecordId.value = row.id
   checkoutEmployeeName.value = `記録ID: ${row.id}`
-  checkoutDate.value = new Date().toISOString().split('T')[0] // デフォルト: 当日
+  checkoutDate.value = today() // デフォルト: 当日
   if (checkoutFormRef.value) checkoutFormRef.value.resetFields()
   checkoutDialogVisible.value = true
 }
@@ -198,19 +182,21 @@ const transferRecordId = ref(null)
 const transferFormRef = ref(null)
 const transferLoading = ref(false)
 const transferForm = reactive({
+  dormitoryId: null,
   newRoomId: null,
   transferDate: '',
 })
 
 const transferRules = {
+  dormitoryId: [{ required: true, message: '寮を選択してください', trigger: 'change' }],
   newRoomId: [{ required: true, message: '新しい部屋を選択してください', trigger: 'change' }],
   transferDate: [{ required: true, message: '移動日を選択してください', trigger: 'change' }],
 }
 
 function openTransferDialog(row) {
   transferRecordId.value = row.id
-  transferForm.newRoomId = null
-  transferForm.transferDate = new Date().toISOString().split('T')[0]
+  transferForm.dormitoryId = null; transferForm.newRoomId = null
+  transferForm.transferDate = today()
   if (transferFormRef.value) transferFormRef.value.resetFields()
   transferDialogVisible.value = true
 }
@@ -312,9 +298,7 @@ function handleDeleteSelected() {
 
 onMounted(() => {
   fetchList()
-  fetchEmployeeOptions()
-  fetchRoomOptions()
-  fetchDormitoryOptions()
+  fetchAllOptions()
 })
 </script>
 
@@ -340,9 +324,16 @@ onMounted(() => {
               <el-option v-for="emp in employeeOptions" :key="emp.value" :value="emp.value" :label="emp.label" />
             </el-select>
           </el-form-item>
+          <el-form-item label="寮">
+            <el-select v-model="searchForm.dormitoryId" placeholder="すべて" filterable clearable
+              style="width: 160px" @change="searchForm.roomId = null">
+              <el-option v-for="d in dormitoryOptions" :key="d.value" :value="d.value" :label="d.label" />
+            </el-select>
+          </el-form-item>
           <el-form-item label="部屋">
-            <el-select v-model="searchForm.roomId" placeholder="すべて" filterable clearable style="width: 200px">
-              <el-option v-for="r in roomOptions" :key="r.value" :value="r.value" :label="r.label" />
+            <el-select v-model="searchForm.roomId" placeholder="すべて" filterable clearable
+              style="width: 160px" :disabled="!searchForm.dormitoryId">
+              <el-option v-for="r in filteredSearchRoomOptions" :key="r.value" :value="r.value" :label="r.label" />
             </el-select>
           </el-form-item>
           <el-form-item label="状態">
@@ -361,6 +352,13 @@ onMounted(() => {
       <el-table :data="tableData" border v-loading="loading"
         @selection-change="handleSelectionChange" @row-dblclick="handleRowClick">
         <el-table-column type="selection" width="50" />
+        <el-table-column label="状態" width="80" align="center">
+          <template #default="{ row }">
+            <el-tag :type="row.isActive === 1 ? 'success' : 'info'" size="small">
+              {{ row.isActive === 1 ? '入居中' : '退寮済' }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column label="ID" width="65" prop="id" />
         <el-table-column label="社員" min-width="150">
           <template #default="{ row }">{{ row.empName || '' }}（{{ row.empNo || row.employeeId }}）</template>
@@ -374,13 +372,6 @@ onMounted(() => {
         </el-table-column>
         <el-table-column label="退寮日" width="120">
           <template #default="{ row }">{{ row.checkoutDate || '入居中' }}</template>
-        </el-table-column>
-        <el-table-column label="状態" width="80" align="center">
-          <template #default="{ row }">
-            <el-tag :type="row.isActive === 1 ? 'success' : 'info'" size="small">
-              {{ row.isActive === 1 ? '入居中' : '退寮済' }}
-            </el-tag>
-          </template>
         </el-table-column>
         <el-table-column label="利用料金" width="140" align="right">
           <template #default="{ row }">
@@ -421,9 +412,16 @@ onMounted(() => {
             <el-option v-for="emp in employeeOptions" :key="emp.value" :value="emp.value" :label="emp.label" />
           </el-select>
         </el-form-item>
+        <el-form-item label="寮" prop="dormitoryId">
+          <el-select v-model="checkinForm.dormitoryId" placeholder="寮を選択" filterable clearable
+            style="width: 100%" @change="checkinForm.roomId = null">
+            <el-option v-for="d in dormitoryOptions" :key="d.value" :value="d.value" :label="d.label" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="部屋" prop="roomId">
-          <el-select v-model="checkinForm.roomId" placeholder="部屋を選択" filterable clearable style="width: 100%">
-            <el-option v-for="r in roomOptions" :key="r.value" :value="r.value" :label="r.label" />
+          <el-select v-model="checkinForm.roomId" placeholder="部屋を選択" filterable clearable
+            style="width: 100%" :disabled="!checkinForm.dormitoryId">
+            <el-option v-for="r in filteredCheckinRoomOptions" :key="r.value" :value="r.value" :label="r.label" />
           </el-select>
         </el-form-item>
         <el-form-item label="入寮日" prop="checkinDate">
@@ -465,9 +463,16 @@ onMounted(() => {
         <el-form-item label="対象記録ID">
           <el-tag type="primary">{{ transferRecordId }}</el-tag>
         </el-form-item>
+        <el-form-item label="寮" prop="dormitoryId">
+          <el-select v-model="transferForm.dormitoryId" placeholder="寮を選択" filterable clearable
+            style="width: 100%" @change="transferForm.newRoomId = null">
+            <el-option v-for="d in dormitoryOptions" :key="d.value" :value="d.value" :label="d.label" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="新しい部屋" prop="newRoomId">
-          <el-select v-model="transferForm.newRoomId" placeholder="部屋を選択" filterable clearable style="width: 100%">
-            <el-option v-for="r in roomOptions" :key="r.value" :value="r.value" :label="r.label" />
+          <el-select v-model="transferForm.newRoomId" placeholder="部屋を選択" filterable clearable
+            style="width: 100%" :disabled="!transferForm.dormitoryId">
+            <el-option v-for="r in filteredTransferRoomOptions" :key="r.value" :value="r.value" :label="r.label" />
           </el-select>
         </el-form-item>
         <el-form-item label="移動日" prop="transferDate">

@@ -8,6 +8,10 @@ const authStore = useAuthStore()
 
 onMounted(async () => {
   await authStore.fetchCurrentUser()
+  // 認証されていない場合、ログインページへリダイレクト
+  if (!authStore.token || !authStore.isAuthenticated) {
+    router.push('/login')
+  }
 })
 
 const quickLinks = [
@@ -16,7 +20,7 @@ const quickLinks = [
   { title: '社員管理', desc: '社員情報のマスタ管理', path: '/master/employee', color: '#e6a23c', icon: 'Avatar' },
   { title: '寮管理', desc: '寮施設のマスタ管理', path: '/master/dormitory', color: '#f56c6c', icon: 'HomeFilled' },
   { title: '部屋管理', desc: '各部屋情報の管理', path: '/master/room', color: '#909399', icon: 'ScaleToOriginal' },
-  { title: '入居履歴', desc: '入退寮の履歴管理', path: '/resident/records', color: '#b37feb', icon: 'Document' },
+  { title: '入居・退居', desc: '入退寮の管理', path: '/resident/records', color: '#b37feb', icon: 'Document' },
   { title: '寮利用状況確認', desc: 'カレンダーで入居状況を確認', path: '/resident/calendar', color: '#36cfc9', icon: 'Calendar' },
   { title: '操作ログ', desc: 'システム操作の監査ログ', path: '/system/operation-log', color: '#2f54eb', icon: 'View' },
   { title: '変更履歴', desc: 'データ変更の履歴追跡', path: '/system/change-history', color: '#722ed1', icon: 'Timer' },

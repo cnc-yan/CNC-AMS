@@ -60,6 +60,15 @@
         ORDER BY r.room_number ASC, rr.checkin_date ASC
     </select>
 
+    <select id="findByDormitoryAndDateRangeAll" resultType="com.cnc.dms.entity.ResidentRecord">
+        SELECT <include refid="baseColumns"/>
+        <include refid="joinTables"/>
+        WHERE r.dormitory_id = #{dormitoryId}
+          AND rr.checkin_date &lt;= #{endDate}
+          AND (rr.checkout_date IS NULL OR rr.checkout_date &gt;= #{startDate})
+        ORDER BY r.room_number ASC, rr.checkin_date ASC
+    </select>
+
     <select id="findOverlapRecords" resultType="com.cnc.dms.entity.ResidentRecord">
         SELECT <include refid="baseColumns"/>
         <include refid="joinTables"/>
@@ -103,6 +112,21 @@
                 AND rr.is_active = #{isActive}
             </if>
         </where>
+    </select>
+
+    <!-- 指定された寮に所属する全入居履歴を取得（入退居状態フィルタなし、寮費計算用） -->
+    <select id="findAllByDormitoryId" resultType="com.cnc.dms.entity.ResidentRecord">
+        SELECT <include refid="baseColumns"/>
+        <include refid="joinTables"/>
+        WHERE r.dormitory_id = #{dormitoryId}
+        ORDER BY r.room_number ASC, rr.checkin_date ASC
+    </select>
+
+    <!-- 全入居履歴を取得（入退居状態フィルタなし、寮費計算用） -->
+    <select id="findAllForBilling" resultType="com.cnc.dms.entity.ResidentRecord">
+        SELECT <include refid="baseColumns"/>
+        <include refid="joinTables"/>
+        ORDER BY r.room_number ASC, rr.checkin_date ASC
     </select>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
@@ -188,9 +212,11 @@
 
     <select id="countEmployeesWithoutResident" resultType="java.lang.Long">
         SELECT COUNT(*) FROM tbl_employee e
-        WHERE NOT EXISTS (
+        WHERE e.emp_status = 1
+          AND NOT EXISTS (
             SELECT 1 FROM tbl_resident_record r
             WHERE r.employee_id = e.id
+              AND r.is_active = 1
         )
     </select>
 
